@@ -1,0 +1,54 @@
+// Search provenance: .project/expf-search-n4-n8/manifest.json and run.py.
+// Screen the MPFR midpoint corpus in increasing distance order (4,096 rows,
+// tie by input bits). Rank by worst signed margin in local ulps, then bit
+// mismatches and candidate ID. Take two coordinate passes over +/-2 binary32
+// neighbors, using the low word of a split coefficient. For boundary fitting,
+// perturb the reconstructed low word and bisect the two rounding boundaries.
+// The max-margin LP uses powers of r/h and perturbations in units of 2^-47 at h.
+// The offsets below record the net change from the reproducible Sollya seed.
+// Selected graph: family 6, reconstruction 9, cut 1.
+
+// Generate the degree-7 polynomial for horner_2 with N = 4.
+// The fixed terms and interval below are the inputs to the selected fit.
+
+prec = 165!;
+f = exp(x);
+h = log(2) / 8;
+d = [-0x1.62eb0cp-4; 0x1.62e838p-4];
+part = 1 + x + x^2/2;
+p = fpminimax(f, [|3, 4, 5, 6, 7|], [|49, 49, 24, 24, 24|], d, relative, floating, part);
+
+// Round each coefficient to the word representation used by the evaluator.
+c0_hi = round(coeff(p, 0), SG, RN);
+c0_lo = 0;
+c1_hi = round(coeff(p, 1), SG, RN);
+c1_lo = 0;
+c2_hi = round(coeff(p, 2), SG, RN);
+c2_lo = 0;
+c3_hi = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
+c4_hi = round(coeff(p, 4), SG, RN);
+c4_lo = round(coeff(p, 4) - c4_hi, SG, RN);
+c5_hi = round(coeff(p, 5), SG, RN);
+c5_lo = 0;
+c6_hi = round(coeff(p, 6), SG, RN);
+c6_lo = 0;
+c7_hi = round(coeff(p, 7), SG, RN);
+c7_lo = 0;
+
+high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi, c7_hi|];
+low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo, c7_lo|];
+display = hexadecimal!;
+pff = 0;
+for i from 0 to 7 do {
+  print(high_words[i]);
+  print(low_words[i]);
+  pff = pff + (high_words[i] + low_words[i]) * x^i;
+};
+
+print("Polynomial:", pff);
+display = decimal!;
+print("Relative error (estimated):", dirtyinfnorm((pff - f) / f, d));
+print("Relative error (certified enclosure):",
+      supnorm(pff, f, d, relative, 0x1p-20));
+quit;

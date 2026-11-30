@@ -3322,13 +3322,23 @@ add_header_library(
 )
 
 add_header_library(
+  expf_float_rounding
+  HDRS
+    expf_float_rounding.h
+  DEPENDS
+    libc.src.__support.FPUtil.fp_bits
+    libc.src.__support.common
+    libc.src.__support.macros.config
+)
+
+add_header_library(
   expf_float_estrin
   HDRS
     expf_float_estrin.h
   DEPENDS
     .expf_float_config
+    .expf_float_rounding
     libc.src.__support.FPUtil.double_double
-    libc.src.__support.FPUtil.fp_bits
     libc.src.__support.FPUtil.multiply_add
     libc.src.__support.common
     libc.src.__support.macros.config
@@ -3352,8 +3362,8 @@ add_header_library(
   DEPENDS
     .expf_float_config
     .expf_float_horner_utils
+    .expf_float_rounding
     libc.src.__support.FPUtil.double_double
-    libc.src.__support.FPUtil.fp_bits
     libc.src.__support.FPUtil.multiply_add
     libc.src.__support.common
     libc.src.__support.macros.config
@@ -3366,6 +3376,7 @@ add_header_library(
   DEPENDS
     .expf_float_config
     .expf_float_horner_utils
+    .expf_float_rounding
     libc.src.__support.FPUtil.double_double
     libc.src.__support.FPUtil.fp_bits
     libc.src.__support.FPUtil.multiply_add
@@ -3380,8 +3391,8 @@ add_header_library(
     expf_float_horner_2.h
   DEPENDS
     .expf_float_config
+    .expf_float_rounding
     libc.src.__support.FPUtil.double_double
-    libc.src.__support.FPUtil.fp_bits
     libc.src.__support.FPUtil.multiply_add
     libc.src.__support.common
     libc.src.__support.macros.config

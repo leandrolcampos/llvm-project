@@ -10,31 +10,33 @@ pretty = proc(u) {
 
 f = exp(x);
 
-// The nominal reduction interval is widened by 20% on the positive side.
-// The factor 1.2 was selected during an adaptive search that included scaling
-// either endpoint by 0.9, 0.95, 0.99, 1.001, 1.01, 1.05, 1.1, and 1.2.
+// The seed fit uses the reduction interval widened by 20% on the
+// positive side, as selected by the earlier interval search.
 d = [-log(2) / 64; 1.2 * log(2) / 64];
 
-// The quadratic float-float coefficient uses 49 = 2 * 24 + 1 bits.
-// Degrees 3 through 5 use float coefficients.
-// The quadratic adjustment below was selected during an adaptive search.
-pf = fpminimax(f, [|2, ..., 5|],
+// Reuse degrees 3 through 5 of the absolute minimax fit on d for the
+// earlier split-quadratic Horner evaluation. Fix degrees 0 and 1 to 1
+// and allow 49 bits for the quadratic coefficient in the seed fit.
+pf = fpminimax(f, [|2, 3, 4, 5|],
                [|49, 24, 24, 24|],
                d, absolute, floating, 1 + x);
+c3 = round(coeff(pf, 3), SG, RN);
+c4 = round(coeff(pf, 4), SG, RN);
+c5 = round(coeff(pf, 5), SG, RN);
 
-// Apply the selected +2^-36 adjustment to the quadratic coefficient for the
-// reconstruction using table_entry.lo * exp_r_hi.
-pf = pf + 0x1p-36 * x^2;
+// Select the square shift by a discrete search with the fused table
+// reconstruction, using near-midpoint inputs to screen candidates.
+// The shift contributes shift * c4 and shift * c5 to degrees 2 and 3.
+shift = -0x1.8p-31;
+pff = 1 + x + x^2 * (1/2 + x * c3)
+       + x^2 * (x^2 + shift) * (c4 + x * c5);
 
-pff = 1 + x;
 display = hexadecimal!;
-print("Coefficients {lo, hi}, degrees 2 through 5:");
-for i from 2 to 5 do {
-  ch = round(coeff(pf, i), SG, RN);
-  cl = round(coeff(pf, i) - ch, SG, RN);
-  pff = pff + (ch + cl) * x ^ i;
-  print("{", cl, ",", ch, "}");
-};
+print("Square shift:", shift);
+print("Float coefficients used in the Horner tail:");
+print(c3);
+print(c4);
+print(c5);
 
 print("\nPolynomial:", pff);
 
@@ -47,5 +49,3 @@ print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
 print("Relative error (certified enclosure):",
       supnorm(pff, f, d, relative, 0x1p-20));
 print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
-print("Coefficient splitting error (estimate):",
-      dirtyinfnorm(pff - pf, d));

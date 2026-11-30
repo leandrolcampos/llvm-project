@@ -1,43 +1,56 @@
-// Generate the degree-7 polynomial for expf_float_estrin_tail.h with N = 8.
-// N is the number of lookup table entries.
-// Run with: sollya libc/utils/mathtools/expf_gpu/estrin_tail/N_8.sollya
+// Reproduce the coefficient words selected for the linearly factored evaluator.
+// See .project/expf-search-linear-n4-n8/experiment.py for the fixed midpoint
+// corpus, neighbor passes, and bounded max-margin fit. The offsets below are
+// the net binary32 adjustments to the reproducible Sollya seed.
+
+// Generate the degree-7 polynomial for estrin_tail with N = 8.
+// The fixed terms and interval below are the inputs to the selected fit.
 
 prec = 165!;
-
-pretty = proc(u) {
-  return ~(floor(u * 1000) / 1000);
-};
-
 f = exp(x);
+h = log(2) / 16;
+d = [-1.1 * h; 1.1 * h];
+part = 1;
+p = fpminimax(f, [|1, 2, 3, 4, 5, 6, 7|], [|24, 24, 49, 24, 24, 24, 24|], d, absolute, floating, part);
 
-d = [-log(2) / 16; log(2) / 16];
+// Round each coefficient to the word representation used by the evaluator.
+c0_hi = round(coeff(p, 0), SG, RN);
+c0_lo = 0;
+c1_hi = round(coeff(p, 1), SG, RN);
+c1_lo = 0;
+c2_hi = round(coeff(p, 2), SG, RN);
+c2_lo = 0;
+c3_hi = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
+c4_hi = round(coeff(p, 4), SG, RN);
+c4_lo = 0;
+c5_hi = round(coeff(p, 5), SG, RN);
+c5_lo = 0;
+c6_hi = round(coeff(p, 6), SG, RN);
+c6_lo = 0;
+c7_hi = round(coeff(p, 7), SG, RN);
+c7_lo = 0;
 
-// The degree-3 float-float coefficient uses 49 = 2 * 24 + 1 bits.
-// Degrees 4 through 7 use float coefficients.
-pf = fpminimax(f, [|2, ..., 7|],
-               [|24, 49, 24, 24, 24, 24|],
-               d, relative, floating, 1 + x);
+// Apply the net offsets selected by the deterministic boundary refinement.
+c3_lo = round(c3_lo + (0x1.1142p-35), SG, RN);
+c4_hi = round(c4_hi + (-0x1p-28), SG, RN);
+c5_hi = round(c5_hi + (-0x1.bp-24), SG, RN);
+c6_hi = round(c6_hi + (0x1.254p-19), SG, RN);
+c7_hi = round(c7_hi + (0x1.a100b8p-15), SG, RN);
 
-pff = 1 + x;
+high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi, c7_hi|];
+low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo, c7_lo|];
 display = hexadecimal!;
-print("Coefficients {lo, hi}, degrees 2 through 7:");
-for i from 2 to 7 do {
-  ch = round(coeff(pf, i), SG, RN);
-  cl = round(coeff(pf, i) - ch, SG, RN);
-  pff = pff + (ch + cl) * x ^ i;
-  print("{", cl, ",", ch, "}");
+pff = 0;
+for i from 0 to 7 do {
+  print(high_words[i]);
+  print(low_words[i]);
+  pff = pff + (high_words[i] + low_words[i]) * x^i;
 };
 
-print("\nPolynomial:", pff);
-
-// Approximation errors on d, excluding errors from floating-point polynomial
-// evaluation and range reduction.
+print("Polynomial:", pff);
 display = decimal!;
-err_rel = dirtyinfnorm((pff - f) / f, d);
-print("\nRelative error (estimate):", err_rel);
-print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
+print("Relative error (estimated):", dirtyinfnorm((pff - f) / f, d));
 print("Relative error (certified enclosure):",
       supnorm(pff, f, d, relative, 0x1p-20));
-print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
-print("Coefficient splitting error (estimate):",
-      dirtyinfnorm(pff - pf, d));
+quit;

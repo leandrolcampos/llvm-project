@@ -1,4 +1,4 @@
-// Generate the degree-5 Horner polynomial for expf_float_horner.h with N = 64.
+// Generate the degree-4 Horner polynomial for expf_float_horner.h with N = 64.
 // N is the number of lookup table entries.
 // Run with: sollya libc/utils/mathtools/expf_gpu/horner/N_64.sollya
 
@@ -10,25 +10,35 @@ pretty = proc(u) {
 
 f = exp(x);
 
-// The nominal reduction interval is widened symmetrically by 10%.
-// The factor 1.1 and the fixed cubic coefficient below were selected during
-// an adaptive search.
+// Widen the reduction interval symmetrically by 10%.
 d = [-1.1 * log(2) / 128; 1.1 * log(2) / 128];
 
-// All coefficients use float precision. Fix the constant and linear terms
-// to 1 and the cubic coefficient to one float above round(1/6, SG, RN).
-pf = fpminimax(f, [|2, 4, 5|],
-               [|24, 24, 24|],
-               d, relative, floating, 1 + x + 0x1.555558p-3 * x^3);
+// Start from a quartic initialized near the Taylor coefficients with
+// constant and linear coefficients fixed to 1 and the quadratic to 1/2.
+// Estimate admissible corrections by perturbing the reconstructed low
+// word at inputs near rounding midpoints. Fit the corrections to those
+// bounds, then refine the shift and coefficients in a local binary32
+// search with the fused table reconstruction.
+// The fitted linear correction is represented by x2_shift * c3.
+x2_shift = -0x1.61c38cp-38;
+c3 = 0x1.555574p-3;
+c4 = 0x1.557e0cp-5;
 
-pff = 1 + x;
+// Expanding z^2 * c4 in the paired form adds 2 * x2_shift * c4 to the
+// quadratic coefficient. Horner adds one such term, so transfer the
+// other to the low quadratic coefficient.
+paired_c2_lo = -0x1.70489ep-32;
+c2_lo = round(paired_c2_lo + x2_shift * c4, SG, RN);
+
+z = x^2 + x2_shift;
+pff = 1 + x + x^2/2 + z * (c2_lo + x * (c3 + x * c4));
+
 display = hexadecimal!;
-print("Float coefficients, degrees 2 through 5:");
-for i from 2 to 5 do {
-  ch = round(coeff(pf, i), SG, RN);
-  pff = pff + ch * x ^ i;
-  print(ch);
-};
+print("Square shift:", x2_shift);
+print("Tail coefficients:");
+print(c2_lo);
+print(c3);
+print(c4);
 
 print("\nPolynomial:", pff);
 
@@ -41,5 +51,3 @@ print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
 print("Relative error (certified enclosure):",
       supnorm(pff, f, d, relative, 0x1p-20));
 print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
-print("Coefficient rounding error (estimate):",
-      dirtyinfnorm(pff - pf, d));

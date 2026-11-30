@@ -10,22 +10,32 @@ pretty = proc(u) {
 
 f = exp(x);
 
+// The seed fit uses the reduction interval widened by 20% on the
+// positive side, as selected by the earlier interval search.
 d = [-log(2) / 64; 1.2 * log(2) / 64];
 
-// The cubic float-float coefficient uses 49 = 2 * 24 + 1 bits.
-// Degrees 2, 4, and 5 use float coefficients; fix the quadratic coefficient.
+// Start from a relative minimax fit with a split cubic coefficient
+// and float quartic and quintic coefficients.
 pf = fpminimax(f, [|3, 4, 5|],
                [|49, 24, 24|],
                d, relative, floating, 1 + x + x^2/2);
 
-pff = 1 + x;
+// Record the net changes from the rounded seed coefficients in binary32
+// ULPs. A local search varied the coefficients while fixing the quadratic
+// to 1/2. Candidates were screened near rounding midpoints with the fused
+// reconstruction. The selected coefficients passed for both groupings.
+c3 = round(round(coeff(pf, 3), SG, RN) - 0x1p-26, SG, RN);
+c4 = round(round(coeff(pf, 4), SG, RN) - 50 * 0x1p-28, SG, RN);
+c5 = round(round(coeff(pf, 5), SG, RN) + 117792 * 0x1p-30, SG, RN);
+
+// Evaluate T with Estrin and incorporate it into Q with one Horner step.
+t = (c3 + x * c4) + x^2 * c5;
+pff = 1 + x + x^2 * (1/2 + x * t);
+
 display = hexadecimal!;
-print("Coefficients {lo, hi}, degrees 2 through 5:");
+print("Float coefficients, degrees 2 through 5:");
 for i from 2 to 5 do {
-  ch = round(coeff(pf, i), SG, RN);
-  cl = round(coeff(pf, i) - ch, SG, RN);
-  pff = pff + (ch + cl) * x ^ i;
-  print("{", cl, ",", ch, "}");
+  print(coeff(pff, i));
 };
 
 print("\nPolynomial:", pff);
@@ -39,5 +49,3 @@ print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
 print("Relative error (certified enclosure):",
       supnorm(pff, f, d, relative, 0x1p-20));
 print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
-print("Coefficient splitting error (estimate):",
-      dirtyinfnorm(pff - pf, d));

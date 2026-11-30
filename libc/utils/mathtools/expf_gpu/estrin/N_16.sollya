@@ -1,0 +1,48 @@
+// Generate the degree-6 polynomial for estrin with N = 16.
+// The fixed terms and interval below are the inputs to the selected fit.
+
+prec = 165!;
+f = exp(x);
+h = log(2) / 32;
+d = [-1.02 * h; 1 * h];
+part = 1 + x + round(round(1/24, SG, RN) + (2) * 0x1p-28, SG, RN) * x^4;
+p = part + remez((f-part)/f, [|2, 3, 5, 6|], d, 1/f, 1e-5);
+
+// Round each coefficient to the word representation used by the evaluator.
+c0_hi = round(coeff(p, 0), SG, RN);
+c0_lo = 0;
+c1_hi = round(coeff(p, 1), SG, RN);
+c1_lo = 0;
+c2_hi = round(coeff(p, 2), SG, RN);
+c2_lo = 0;
+c3_hi = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
+c4_hi = round(coeff(p, 4), SG, RN);
+c4_lo = 0;
+c5_hi = round(coeff(p, 5), SG, RN);
+c5_lo = 0;
+c6_hi = round(coeff(p, 6), SG, RN);
+c6_lo = 0;
+
+// Apply the net offsets selected by the deterministic boundary refinement.
+c2_lo = round(c2_lo + (-0x1.161c3ep-37), SG, RN);
+c3_lo = round(c3_lo + (-0x1.1e63p-30), SG, RN);
+c4_hi = round(c4_hi + (0x1.ep-25), SG, RN);
+c5_hi = round(c5_hi + (0x1.702p-19), SG, RN);
+c6_hi = round(c6_hi + (-0x1.7eedcp-14), SG, RN);
+
+high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi|];
+low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo|];
+display = hexadecimal!;
+pff = 0;
+for i from 0 to 6 do {
+  print(high_words[i]);
+  print(low_words[i]);
+  pff = pff + (high_words[i] + low_words[i]) * x^i;
+};
+
+print("Polynomial:", pff);
+display = decimal!;
+print("Relative error (certified enclosure):",
+      supnorm(pff, f, d, relative, 0x1p-20));
+quit;

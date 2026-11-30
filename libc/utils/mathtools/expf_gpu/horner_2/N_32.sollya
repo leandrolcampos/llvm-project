@@ -1,0 +1,39 @@
+// Generate the degree-5 polynomial for horner_2 with N = 32.
+// The fixed terms and interval below are the inputs to the selected fit.
+
+prec = 165!;
+f = exp(x);
+h = log(2) / 64;
+d = [-1.2 * h; 1 * h];
+part = 1;
+p = part + remez((f-part)/f, [|1, 2, 3, 4, 5|], d, 1/f, 1e-5);
+
+// Round each coefficient to the word representation used by the evaluator.
+c0_hi = round(coeff(p, 0), SG, RN);
+c0_lo = 0;
+c1_hi = round(coeff(p, 1), SG, RN);
+c1_lo = 0;
+c2_hi = round(coeff(p, 2), SG, RN);
+c2_lo = 0;
+c3_hi = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
+c4_hi = round(coeff(p, 4), SG, RN);
+c4_lo = 0;
+c5_hi = round(coeff(p, 5), SG, RN);
+c5_lo = 0;
+
+high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi|];
+low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo|];
+display = hexadecimal!;
+pff = 0;
+for i from 0 to 5 do {
+  print(high_words[i]);
+  print(low_words[i]);
+  pff = pff + (high_words[i] + low_words[i]) * x^i;
+};
+
+print("Polynomial:", pff);
+display = decimal!;
+print("Relative error (certified enclosure):",
+      supnorm(pff, f, d, relative, 0x1p-20));
+quit;

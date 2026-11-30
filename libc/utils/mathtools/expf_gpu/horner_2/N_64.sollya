@@ -1,0 +1,34 @@
+// Generate the degree-5 second-order Horner polynomial for expf_float_horner_2.h with N = 64.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_64.sollya
+
+prec = 165!;
+
+f = exp(x);
+d = [-log(2) / 128; log(2) / 128];
+
+// Fix the constant and quadratic Taylor terms. The fitted linear term
+// rounds to 1 in binary32.
+part = 1 + x^2/2;
+pf = part + remez((f - part) / f, [|1, 3, 4, 5|], d, 1/f, 1e-5);
+
+c1 = round(coeff(pf, 1), SG, RN);
+c3 = round(coeff(pf, 3), SG, RN);
+c4 = round(coeff(pf, 4), SG, RN);
+c5 = round(coeff(pf, 5), SG, RN);
+pff = 1 + c1 * x + x^2 * (1/2 + x^2 * c4 + x * (c3 + x^2 * c5));
+
+// Reuse the quadratic bias from the starting N = 64 reconstruction.
+c2_approx = 1/2 - 0x1p-12;
+
+display = hexadecimal!;
+print("Linear coefficient:", c1);
+print("Tail coefficients:", c3, c4, c5);
+print("High-word quadratic bias:", c2_approx);
+print("\nPolynomial:", pff);
+
+// The enclosure covers the represented polynomial on d.
+display = decimal!;
+print("\nRelative error (certified enclosure):",
+      supnorm(pff, f, d, relative, 0x1p-20));
+
+quit;

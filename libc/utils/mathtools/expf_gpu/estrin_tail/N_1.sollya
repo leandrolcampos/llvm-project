@@ -1,3 +1,14 @@
+// Search provenance: .project/expf-search-n1-n2/manifest.json and run.py.
+// This degree-10 seed uses binary32 coefficient words. The refinement
+// maximizes the minimum signed distance to an RN-even boundary on the
+// first 4096 MPFR midpoint cases, with ties by mismatch count and candidate
+// ID. It uses two passes of offsets of at most two binary32 steps and up
+// to two rounds of a bounded max-margin linear fit for each refined seed.
+// The hexadecimal offsets below reproduce the net change to the seed.
+
+// Generate the degree-10 polynomial for estrin_tail with N = 1.
+// The fixed terms and interval below are the inputs to the selected fit.
+
 // Generate the degree-10 polynomial for expf_float_estrin_tail.h with N = 1.
 // N = 1 selects the implementation without a stored lookup table.
 // Run with: sollya libc/utils/mathtools/expf_gpu/estrin_tail/N_1.sollya
@@ -18,26 +29,53 @@ pf = fpminimax(f, [|3, ..., 10|],
                [|49, 49, 49, 23, 23, 23, 23, 23|],
                d, relative, floating, 1 + x + x^2/2);
 
-pff = 1 + x;
+p = pf;
+
+// Round each coefficient to the word representation used by the evaluator.
+c0_hi = round(coeff(p, 0), SG, RN);
+c0_lo = 0;
+c1_hi = round(coeff(p, 1), SG, RN);
+c1_lo = 0;
+c2_hi = round(coeff(p, 2), SG, RN);
+c2_lo = 0;
+c3_hi = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
+c4_hi = round(coeff(p, 4), SG, RN);
+c4_lo = round(coeff(p, 4) - c4_hi, SG, RN);
+c5_hi = round(coeff(p, 5), SG, RN);
+c5_lo = round(coeff(p, 5) - c5_hi, SG, RN);
+c6_hi = round(coeff(p, 6), SG, RN);
+c6_lo = round(coeff(p, 6) - c6_hi, SG, RN);
+c7_hi = round(coeff(p, 7), SG, RN);
+c7_lo = 0;
+c8_hi = round(coeff(p, 8), SG, RN);
+c8_lo = 0;
+c9_hi = round(coeff(p, 9), SG, RN);
+c9_lo = 0;
+c10_hi = round(coeff(p, 10), SG, RN);
+c10_lo = 0;
+
+// Apply the net offsets selected by the deterministic boundary refinement.
+c3_lo = round(c3_lo + (0x1p-49), SG, RN);
+c4_lo = round(c4_lo + (0x1p-51), SG, RN);
+c5_lo = round(c5_lo + (0x1p-53), SG, RN);
+c8_hi = round(c8_hi + (-0x1p-39), SG, RN);
+c9_hi = round(c9_hi + (-0x1p-40), SG, RN);
+c10_hi = round(c10_hi + (-0x1p-43), SG, RN);
+
+high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi, c7_hi, c8_hi, c9_hi, c10_hi|];
+low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo, c7_lo, c8_lo, c9_lo, c10_lo|];
 display = hexadecimal!;
-print("Coefficients {lo, hi}, degrees 2 through 10:");
-for i from 2 to 10 do {
-  ch = round(coeff(pf, i), SG, RN);
-  cl = round(coeff(pf, i) - ch, SG, RN);
-  pff = pff + (ch + cl) * x ^ i;
-  print("{", cl, ",", ch, "}");
+pff = 0;
+for i from 0 to 10 do {
+  print(high_words[i]);
+  print(low_words[i]);
+  pff = pff + (high_words[i] + low_words[i]) * x^i;
 };
 
-print("\nPolynomial:", pff);
-
-// Approximation errors on d, excluding errors from floating-point polynomial
-// evaluation and range reduction.
+print("Polynomial:", pff);
 display = decimal!;
-err_rel = dirtyinfnorm((pff - f) / f, d);
-print("\nRelative error (estimate):", err_rel);
-print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
+print("Relative error (estimated):", dirtyinfnorm((pff - f) / f, d));
 print("Relative error (certified enclosure):",
       supnorm(pff, f, d, relative, 0x1p-20));
-print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
-print("Coefficient splitting error (estimate):",
-      dirtyinfnorm(pff - pf, d));
+quit;

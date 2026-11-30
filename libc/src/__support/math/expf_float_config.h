@@ -26,13 +26,12 @@
 
 #if LIBC_MATH_EXPF_TABLE_SIZE == 1
 #define LIBC_MATH_EXPF_USES_NO_TABLE
-#elif LIBC_MATH_EXPF_TABLE_SIZE < 1 || LIBC_MATH_EXPF_TABLE_SIZE > 128 ||     \
+#elif LIBC_MATH_EXPF_TABLE_SIZE < 1 || LIBC_MATH_EXPF_TABLE_SIZE > 256 ||      \
     (LIBC_MATH_EXPF_TABLE_SIZE & (LIBC_MATH_EXPF_TABLE_SIZE - 1)) != 0
 #error "Unsupported table size for expf"
 #endif
 
-// Maximum number of entries a table can have to be stored in GPU constant
-// memory space.
+// Tables up to this size use GPU constant memory. Zero disables it.
 #ifndef LIBC_MATH_EXPF_CONSTANT_TABLE_THRESHOLD
 #define LIBC_MATH_EXPF_CONSTANT_TABLE_THRESHOLD 0
 #endif
@@ -45,7 +44,6 @@
 #define LIBC_MATH_EXPF_TABLE_DECL LIBC_INLINE_VAR
 #endif
 
-// Polynomial evaluation scheme.
 #define LIBC_MATH_EXPF_HORNER_SCHEME 1
 #define LIBC_MATH_EXPF_HORNER_2_SCHEME 2
 #define LIBC_MATH_EXPF_ESTRIN_TAIL_SCHEME 3

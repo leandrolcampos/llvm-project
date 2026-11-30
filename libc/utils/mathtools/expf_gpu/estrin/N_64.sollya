@@ -1,0 +1,50 @@
+// Generate the degree-4 Estrin polynomial for expf_float_estrin.h with N = 64.
+// N is the number of lookup table entries.
+// Run with: sollya libc/utils/mathtools/expf_gpu/estrin/N_64.sollya
+
+prec = 165!;
+
+pretty = proc(u) {
+  return ~(floor(u * 1000) / 1000);
+};
+
+f = exp(x);
+
+// Widen the reduction interval symmetrically by 10%.
+d = [-1.1 * log(2) / 128; 1.1 * log(2) / 128];
+
+// Start from a quartic initialized near the Taylor coefficients with
+// constant and linear coefficients fixed to 1 and the quadratic to 1/2.
+// Estimate admissible corrections by perturbing the reconstructed low
+// word at inputs near rounding midpoints. Fit the corrections to those
+// bounds, then refine the shift and coefficients in a local binary32
+// search with the fused table reconstruction.
+// The fitted linear correction is represented by x2_shift * c3.
+x2_shift = -0x1.61c38cp-38;
+c3 = 0x1.555574p-3;
+c4 = 0x1.557e0cp-5;
+c2_lo = -0x1.70489ep-32;
+
+z = x^2 + x2_shift;
+pff = 1 + x + x^2/2 + z * ((c2_lo + x * c3) + z * c4);
+
+display = hexadecimal!;
+print("Square shift:", x2_shift);
+print("Tail coefficients:");
+print(c2_lo);
+print(c3);
+print(c4);
+
+print("\nPolynomial:", pff);
+
+// Approximation errors on d, excluding errors from floating-point polynomial
+// evaluation and range reduction.
+display = decimal!;
+err_rel = dirtyinfnorm((pff - f) / f, d);
+print("\nRelative error (estimate):", err_rel);
+print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
+print("Relative error (certified enclosure):",
+      supnorm(pff, f, d, relative, 0x1p-20));
+print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
+
+quit;

@@ -61,6 +61,7 @@ autoconf/autom4te.cache
 /instructions.md
 .claude/
 /GEMINI.md
+/.project/
 .gemini/
 AGENTS.md
 .codex/
