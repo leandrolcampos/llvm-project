@@ -3391,6 +3391,7 @@ add_header_library(
     expf_float_horner_2.h
   DEPENDS
     .expf_float_config
+    .expf_float_horner_utils
     .expf_float_rounding
     libc.src.__support.FPUtil.double_double
     libc.src.__support.FPUtil.multiply_add
