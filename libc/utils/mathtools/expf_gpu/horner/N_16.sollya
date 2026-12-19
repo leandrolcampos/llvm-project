@@ -1,53 +1,61 @@
-// Fix c2 to its exact Taylor value (1/2) in one binary32 word.
-// The degree-six seed and the net offsets below reproduce the words selected
-// by deterministic midpoint screening and refinement. The search procedure
-// is recorded in .project/expf-search-n16-fixed-quadratic/run.py.
+// Generate the degree-6 polynomial for expf_float_horner.h with N = 16.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner/N_16.sollya
 
-// Generate the degree-6 polynomial for horner with N = 16.
-// The fixed terms and interval below are the inputs to the selected fit.
+prec = 256!;
 
-prec = 165!;
+n = 16;
 f = exp(x);
-h = log(2) / 32;
-d = [-1 * h; 1 * h];
-part = 1 + x + round(round(1/24, SG, RN) + (-2) * 0x1p-28, SG, RN) * x^4;
-seed = taylor(f, 6, 0);
-p = part + coeff(seed,2)*x^2 + coeff(seed,3)*x^3 + coeff(seed,5)*x^5 + coeff(seed,6)*x^6;
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-// Round each coefficient to the word representation used by the evaluator.
-c0_hi = round(coeff(p, 0), SG, RN);
-c0_lo = 0;
-c1_hi = round(coeff(p, 1), SG, RN);
-c1_lo = 0;
-c2_hi = round(coeff(p, 2), SG, RN);
-c2_lo = 0;
-c3_hi = round(coeff(p, 3), SG, RN);
-c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
-c4_hi = round(coeff(p, 4), SG, RN);
-c4_lo = 0;
-c5_hi = round(coeff(p, 5), SG, RN);
-c5_lo = 0;
-c6_hi = round(coeff(p, 6), SG, RN);
-c6_lo = 0;
-
-// Apply the net offsets selected by the deterministic boundary refinement.
-c3_lo = round(c3_lo + (-0x1.2d628p-32), SG, RN);
-c4_hi = round(c4_hi + (-0x1p-27), SG, RN);
-c5_hi = round(c5_hi + (0x1.cb8p-21), SG, RN);
-c6_hi = round(c6_hi + (0x1.5b41p-16), SG, RN);
-
-high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi|];
-low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo|];
-display = hexadecimal!;
-pff = 0;
-for i from 0 to 6 do {
-  print(high_words[i]);
-  print(low_words[i]);
-  pff = pff + (high_words[i] + low_words[i]) * x^i;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("Polynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 3550 * bound_ulp; bound + 2140 * bound_ulp];
+
+// Split the cubic Taylor coefficient into its nearest binary32 value and
+// the rounded residual. Round the remaining coefficients to binary32.
+c3 = round(1/6, SG, RN);
+c3_lo = round(1/6 - c3, SG, RN);
+c4 = round(1/24, SG, RN);
+c5 = round(1/120, SG, RN);
+c6 = round(1/720, SG, RN);
+
+// Apply the fitted offsets in ULPs of the initial binary32 values. To test
+// a candidate near rounding midpoints, evaluate T by Horner's rule and add
+// x * T to the rounding residual of 1/2 + x * c3. Compare the reconstructed
+// result, including round-to-odd on the low sum, with a correctly rounded
+// binary32 reference.
+c3_lo = c3_lo - 1857467 * ulp32(c3_lo);
+c4 = c4 - ulp32(c4);
+c5 = c5 + 1920 * ulp32(c5);
+c6 = c6 - 144614 * ulp32(c6);
+
+// Start T at c3_lo because the high word of Q already includes x * c3.
+t = c3_lo + x * (c4 + x * (c5 + x * c6));
+q = 1/2 + x * (c3 + t);
+pff = 1 + x + x^2 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C5 =", c5);
+print("C6 =", c6);
+print("Polynomial =", pff);
+
 display = decimal!;
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

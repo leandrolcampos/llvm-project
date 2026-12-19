@@ -1,54 +1,64 @@
-// Search provenance: .project/expf-search-n4-n8/manifest.json and run.py.
-// Screen the MPFR midpoint corpus in increasing distance order (4,096 rows,
-// tie by input bits). Rank by worst signed margin in local ulps, then bit
-// mismatches and candidate ID. Take two coordinate passes over +/-2 binary32
-// neighbors, using the low word of a split coefficient. For boundary fitting,
-// perturb the reconstructed low word and bisect the two rounding boundaries.
-// The max-margin LP uses powers of r/h and perturbations in units of 2^-47 at h.
-// The offsets below record the net change from the reproducible Sollya seed.
-// Selected graph: family 6, reconstruction 9, cut 1.
+// Generate the degree-7 polynomial for expf_float_horner_2.h with N = 4.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_4.sollya
 
-// Generate the degree-7 polynomial for horner_2 with N = 4.
-// The fixed terms and interval below are the inputs to the selected fit.
+prec = 256!;
 
-prec = 165!;
+n = 4;
 f = exp(x);
-h = log(2) / 8;
-d = [-0x1.62eb0cp-4; 0x1.62e838p-4];
-part = 1 + x + x^2/2;
-p = fpminimax(f, [|3, 4, 5, 6, 7|], [|49, 49, 24, 24, 24|], d, relative, floating, part);
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-// Round each coefficient to the word representation used by the evaluator.
-c0_hi = round(coeff(p, 0), SG, RN);
-c0_lo = 0;
-c1_hi = round(coeff(p, 1), SG, RN);
-c1_lo = 0;
-c2_hi = round(coeff(p, 2), SG, RN);
-c2_lo = 0;
-c3_hi = round(coeff(p, 3), SG, RN);
-c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
-c4_hi = round(coeff(p, 4), SG, RN);
-c4_lo = round(coeff(p, 4) - c4_hi, SG, RN);
-c5_hi = round(coeff(p, 5), SG, RN);
-c5_lo = 0;
-c6_hi = round(coeff(p, 6), SG, RN);
-c6_lo = 0;
-c7_hi = round(coeff(p, 7), SG, RN);
-c7_lo = 0;
-
-high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi, c7_hi|];
-low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo, c7_lo|];
-display = hexadecimal!;
-pff = 0;
-for i from 0 to 7 do {
-  print(high_words[i]);
-  print(low_words[i]);
-  pff = pff + (high_words[i] + low_words[i]) * x^i;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("Polynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 878 * bound_ulp; bound + 516 * bound_ulp];
+
+// Fit over the entire range of reduced arguments.
+fit_interval = eval_interval;
+
+// Fit the cubic and quartic coefficients at higher precision and split
+// each into two binary32 words. The remaining coefficients fit in one.
+fixed_part = 1 + x + x^2/2;
+p = fpminimax(f, [|3, 4, 5, 6, 7|], [|49, 49, 24, 24, 24|],
+              fit_interval, relative, floating, fixed_part);
+
+c3 = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3, SG, RN);
+c4 = round(coeff(p, 4), SG, RN);
+c4_lo = round(coeff(p, 4) - c4, SG, RN);
+c5 = round(coeff(p, 5), SG, RN);
+c6 = round(coeff(p, 6), SG, RN);
+c7 = round(coeff(p, 7), SG, RN);
+
+// Evaluate the even and odd branches of Q by Horner's rule in y.
+y = x^2;
+even = c3 + c3_lo + y * (c5 + y * c7);
+odd = c4 + c4_lo + y * c6;
+q = even + x * odd;
+pff = 1 + x + x^2/2 + x^3 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C6 =", c6);
+print("C7 =", c7);
+print("Polynomial =", pff);
+
 display = decimal!;
-print("Relative error (estimated):", dirtyinfnorm((pff - f) / f, d));
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

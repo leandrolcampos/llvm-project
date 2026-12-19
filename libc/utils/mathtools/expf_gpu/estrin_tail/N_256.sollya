@@ -1,38 +1,70 @@
-// Generate the degree-4 polynomial for expf_float_estrin_tail.h
-// using Horner with an Estrin tail and a lookup table of N = 256 entries.
+// Generate the degree-4 polynomial for expf_float_estrin_tail.h with N = 256.
 // Run with: sollya libc/utils/mathtools/expf_gpu/estrin_tail/N_256.sollya
 
-prec = 165!;
+prec = 256!;
+
+n = 256;
 f = exp(x);
-h = log(2) / 512;
-d = [-h; h];
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-p = taylor(f, 4, 0);
-c3 = round(coeff(p, 3), SG, RN);
-c4 = round(coeff(p, 4), SG, RN);
-
-// Refine the initial coefficients by local ULP search and linear programming.
-// For inputs where exp(x) is near a binary32 midpoint, the linear program
-// maximizes the minimum predicted rounding margin.
-// The low words of c1 and c2 start at zero. The offsets for c3 and c4
-// are in binary32 ULPs of the rounded Taylor coefficients.
-c1_lo = 0x1.0660f6p-38;
-c2_lo = -0x1.805422p-28;
-c3 = round(c3 - 259 * 0x1p-26, SG, RN);
-c4 = round(c4 + 1135628 * 0x1p-28, SG, RN);
-
-high_words = [|1, 1, 1/2, c3, c4|];
-low_words = [|0, c1_lo, c2_lo, 0, 0|];
-display = hexadecimal!;
-pff = 0;
-for i from 0 to 4 do {
-  print(high_words[i]);
-  print(low_words[i]);
-  pff = pff + (high_words[i] + low_words[i]) * x^i;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("Polynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 57102 * bound_ulp; bound + 35019 * bound_ulp];
+
+// Start from the nearest binary32 Taylor coefficients.
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+
+// Refine the fit by perturbing c3 and c4 in ULPs and the quadratic bias
+// in multiples of 2^-24. Use the following maximum absolute changes per
+// trial, from coarse to fine, rounding each updated parameter to binary32.
+//   c3: 512, 64, 4 ULPs
+//   c4: 131072, 4096, 128 ULPs
+//   quadratic_bias: 16384, 512, 16 ULPs of 1/2
+//   c1_lo: 2^-37, 2^-39, 2^-42
+//   x2_shift: 2^-35, 2^-38, 2^-42
+//
+// Test inputs near binary32 rounding midpoints. Compare the result after
+// table reconstruction and round-to-odd correction with a correctly
+// rounded reference. The values below reproduce the selected fit.
+c3 = c3 - 45 * ulp32(c3);
+c4 = c4 - 1060 * ulp32(c4);
+c1_lo = -0x1.bc165p-43;
+quadratic_bias = -13650 * ulp32(1/2);
+x2_shift = -0x1.87da8ep-39;
+
+// The residual uses x + x^2/2, so the high-word bias cancels in P.
+// The shift remains in the polynomial correction.
+// Evaluate T by Estrin's scheme in z, then form Q by Horner's rule in x.
+z = x^2 + x2_shift;
+t0 = x * c3;
+t1 = c4;
+t = t0 + z * t1;
+q = c1_lo + x * t;
+pff = 1 + x + x^2/2 + x * q;
+
+display = hexadecimal!;
+print("C1_LO =", c1_lo);
+print("C3 =", c3);
+print("C4 =", c4);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("X2_SHIFT =", x2_shift);
+print("Polynomial =", pff);
+
 display = decimal!;
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

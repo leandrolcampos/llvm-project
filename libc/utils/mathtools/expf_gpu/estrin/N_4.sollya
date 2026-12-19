@@ -1,50 +1,75 @@
-// Generate the degree-7 Estrin polynomial for expf_float_estrin.h with N = 4.
-// N is the number of lookup table entries.
+// Generate the degree-7 polynomial for expf_float_estrin.h with N = 4.
 // Run with: sollya libc/utils/mathtools/expf_gpu/estrin/N_4.sollya
 
-prec = 200!;
+prec = 256!;
 
-pretty = proc(u) {
-  return ~(floor(u * 1000) / 1000);
-};
-
+n = 4;
 f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-d = [-log(2) / 8; log(2) / 8];
-
-// Float-float coefficients (degrees 3 and 4) use 48 bits;
-// degrees 5 through 7 use 23 bits.
-d_approx = [-0.99 * log(2) / 8; 0.99 * log(2) / 8];
-pf = fpminimax(f, [|3, ..., 7|], [|48, 48, 23, 23, 23|],
-               d_approx, relative, floating, 1 + x + x^2/2);
-
-// Apply offsets fitted near rounding midpoints for the Estrin evaluation
-// and fused table reconstruction.
-pf = pf - 0x1.0eb8p-35 * x^3 + 0x1.3ef9ep-34 * x^4
-        + 0x1.8p-27 * x^5 - 0x1.4p-25 * x^6 - 0x1.6ep-21 * x^7;
-
-pff = 1 + x;
-display = hexadecimal!;
-print("Coefficients {lo, hi}, degrees 2 through 7:");
-for i from 2 to 7 do {
-  ch = round(coeff(pf, i), SG, RN);
-  cl = round(coeff(pf, i) - ch, SG, RN);
-  pff = pff + (ch + cl) * x ^ i;
-  print("{", cl, ",", ch, "}");
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("\nPolynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 878 * bound_ulp; bound + 516 * bound_ulp];
 
-// Approximation errors on d, excluding errors from floating-point polynomial
-// evaluation and range reduction.
+// Fix the first three Taylor coefficients and fit on the inner 99% of the
+// domain. Use 48 bits for the two split coefficients and 23 for the rest.
+fixed_part = 1 + x + x^2/2;
+fit_interval = (99/100) * domain;
+p = fpminimax(f, [|3, ..., 7|], [|48, 48, 23, 23, 23|],
+              fit_interval, relative, floating, fixed_part);
+
+// Adjust the fitted coefficients before splitting them into binary32 words.
+// The offsets were selected for inputs near binary32 rounding midpoints
+// using compensated Estrin evaluation and fused table reconstruction.
+a3 = coeff(p, 3) - 0x1.0eb8p-35;
+a4 = coeff(p, 4) + 0x1.3ef9ep-34;
+
+c3 = round(a3, SG, RN);
+c3_lo = round(a3 - c3, SG, RN);
+c4 = round(a4, SG, RN);
+c4_lo = round(a4 - c4, SG, RN);
+
+// The remaining 23-bit coefficients fit exactly in binary32.
+c5 = coeff(p, 5);
+c6 = coeff(p, 6);
+c7 = coeff(p, 7);
+
+// Vary c5, c6 and c7 in ULPs of the initial binary32 values.
+c5 = c5 + 12 * ulp32(c5);
+c6 = c6 - 279 * ulp32(c6);
+c7 = c7 - 48784 * ulp32(c7);
+
+// Combine q1 with the unpaired c7, then add the first pair q0.
+q0 = (c3 + c3_lo) + x * (c4 + c4_lo);
+q1 = c5 + x * c6;
+t = q1 + x^2 * c7;
+q = q0 + x^2 * t;
+pff = 1 + x + x^2/2 + x^3 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C6 =", c6);
+print("C7 =", c7);
+print("Polynomial =", pff);
+
 display = decimal!;
-err_rel = dirtyinfnorm((pff - f) / f, d);
-print("\nRelative error (estimate):", err_rel);
-print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
-print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
-print("Coefficient splitting error (estimate):",
-      dirtyinfnorm(pff - pf, d));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
 
 quit;

@@ -1,61 +1,66 @@
-// Search provenance: .project/expf-search-n1-n2/manifest.json and run.py.
-// This degree-8 seed uses binary32 coefficient words. The refinement
-// maximizes the minimum signed distance to an RN-even boundary on the
-// first 4096 MPFR midpoint cases, with ties by mismatch count and candidate
-// ID. It uses two passes of offsets of at most two binary32 steps and up
-// to two rounds of a bounded max-margin linear fit for each refined seed.
-// The hexadecimal offsets below reproduce the net change to the seed.
+// Generate the degree-8 polynomial for expf_float_horner.h with N = 2.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner/N_2.sollya
 
-// Generate the degree-8 polynomial for horner with N = 2.
-// The fixed terms and interval below are the inputs to the selected fit.
+prec = 256!;
 
-prec = 165!;
+n = 2;
 f = exp(x);
-h = log(2) / 4;
-d = [-0.99 * h; 0.99 * h];
-part = 1 + x + x^2/2;
-p = fpminimax(f, [|3, 4, 5, 6, 7, 8|], [|49, 49, 25, 25, 25, 25|], d, absolute, floating, part);
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-// Round each coefficient to the word representation used by the evaluator.
-c0_hi = round(coeff(p, 0), SG, RN);
-c0_lo = 0;
-c1_hi = round(coeff(p, 1), SG, RN);
-c1_lo = 0;
-c2_hi = round(coeff(p, 2), SG, RN);
-c2_lo = 0;
-c3_hi = round(coeff(p, 3), SG, RN);
-c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
-c4_hi = round(coeff(p, 4), SG, RN);
-c4_lo = round(coeff(p, 4) - c4_hi, SG, RN);
-c5_hi = round(coeff(p, 5), SG, RN);
-c5_lo = 0;
-c6_hi = round(coeff(p, 6), SG, RN);
-c6_lo = 0;
-c7_hi = round(coeff(p, 7), SG, RN);
-c7_lo = 0;
-c8_hi = round(coeff(p, 8), SG, RN);
-c8_lo = 0;
-
-// Apply the net offsets selected by the deterministic boundary refinement.
-c3_lo = round(c3_lo + (0x1p-49), SG, RN);
-c4_lo = round(c4_lo + (0x1p-51), SG, RN);
-c6_hi = round(c6_hi + (-0x1p-33), SG, RN);
-c7_hi = round(c7_hi + (-0x1p-34), SG, RN);
-c8_hi = round(c8_hi + (-0x1p-37), SG, RN);
-
-high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi, c7_hi, c8_hi|];
-low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo, c7_lo, c8_lo|];
-display = hexadecimal!;
-pff = 0;
-for i from 0 to 8 do {
-  print(high_words[i]);
-  print(low_words[i]);
-  pff = pff + (high_words[i] + low_words[i]) * x^i;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("Polynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 411 * bound_ulp; bound + 247 * bound_ulp];
+
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+c5 = round(1/120, SG, RN);
+c6 = round(1/720, SG, RN);
+c7 = round(1/5040, SG, RN);
+c8 = round(1/40320, SG, RN);
+
+// Split the cubic and quartic Taylor coefficients. Express the selected
+// low words as offsets from the rounded residuals of the high words.
+c3_lo = round(1/6 - c3, SG, RN);
+c4_lo = round(1/24 - c4, SG, RN);
+
+// Apply the ULP offsets selected with the compensated FP32 reconstruction.
+c3_lo = c3_lo + 43739 * ulp32(c3_lo);
+c4_lo = c4_lo + 28070 * ulp32(c4_lo);
+c5 = c5 - 4 * ulp32(c5);
+c6 = c6 - 4 * ulp32(c6);
+c7 = c7 + 11686 * ulp32(c7);
+c8 = c8 + 10537 * ulp32(c8);
+
+// Evaluate T and the remaining steps of Q by Horner's rule.
+t = c6 + x * (c7 + x * c8);
+q = 1 + x * (1/2 + x * (c3 + c3_lo + x * (c4 + c4_lo + x * (c5 + x * t))));
+pff = 1 + x * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C6 =", c6);
+print("C7 =", c7);
+print("C8 =", c8);
+print("Polynomial =", pff);
+
 display = decimal!;
-print("Relative error (estimated):", dirtyinfnorm((pff - f) / f, d));
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

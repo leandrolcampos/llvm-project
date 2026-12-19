@@ -18,6 +18,7 @@
 #define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_CONFIG_H
 
 #include "src/__support/macros/attributes.h"
+#include "src/__support/macros/properties/architectures.h"
 
 // Logical table size. One selects an implementation without a stored table.
 #ifndef LIBC_MATH_EXPF_TABLE_SIZE

@@ -1,56 +1,67 @@
-// The degree-7 fpminimax seed fixes the constant, linear and quadratic
-// coefficients to their exact Taylor values. Refine degrees 3 through 7
-// by the boundary fit recorded in .project/expf-search-horner-n4-fused.
-// The offsets below reproduce the selected binary32 words.
+// Generate the degree-7 polynomial for expf_float_horner.h with N = 4.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner/N_4.sollya
 
-// Generate the degree-7 polynomial for horner with N = 4.
-// The fixed terms and interval below are the inputs to the selected fit.
+prec = 256!;
 
-prec = 165!;
+n = 4;
 f = exp(x);
-h = log(2) / 8;
-d = [-0.99 * h; 0.99 * h];
-part = 1 + x + x^2/2;
-p = fpminimax(f, [|3, 4, 5, 6, 7|], [|48, 48, 24, 24, 24|], d, relative, floating, part);
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-// Round each coefficient to the word representation used by the evaluator.
-c0_hi = round(coeff(p, 0), SG, RN);
-c0_lo = 0;
-c1_hi = round(coeff(p, 1), SG, RN);
-c1_lo = 0;
-c2_hi = round(coeff(p, 2), SG, RN);
-c2_lo = 0;
-c3_hi = round(coeff(p, 3), SG, RN);
-c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
-c4_hi = round(coeff(p, 4), SG, RN);
-c4_lo = round(coeff(p, 4) - c4_hi, SG, RN);
-c5_hi = round(coeff(p, 5), SG, RN);
-c5_lo = 0;
-c6_hi = round(coeff(p, 6), SG, RN);
-c6_lo = 0;
-c7_hi = round(coeff(p, 7), SG, RN);
-c7_lo = 0;
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = 2^(floor(log2(bound)) - 23);
+eval_interval = [-bound - 878 * bound_ulp; bound + 516 * bound_ulp];
 
-// Apply the net offsets selected by the deterministic boundary refinement.
-c3_lo = round(c3_lo + (0x1.151p-39), SG, RN);
-c4_lo = round(c4_lo + (-0x1.37a228p-32), SG, RN);
-c5_hi = round(c5_hi + (-0x1p-29), SG, RN);
-c6_hi = round(c6_hi + (0x1.a5p-25), SG, RN);
-c7_hi = round(c7_hi + (0x1.c4e8p-23), SG, RN);
+// Extend the positive side of the nominal domain by 20% for the fit.
+fit_interval = [inf(domain); (6/5) * sup(domain)];
 
-high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi, c7_hi|];
-low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo, c7_lo|];
+// Fix 1 + x and fit c3 and c4 at higher precision before splitting them.
+fixed_part = 1 + x;
+p = fpminimax(f, [|2, 3, 4, 5, 6, 7|], [|23, 49, 49, 23, 23, 23|],
+              fit_interval, relative, floating, fixed_part);
+
+c2 = round(coeff(p, 2), SG, RN);
+c3 = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3, SG, RN);
+c4 = round(coeff(p, 4), SG, RN);
+c4_lo = round(coeff(p, 4) - c4, SG, RN);
+c5 = round(coeff(p, 5), SG, RN);
+c6 = round(coeff(p, 6), SG, RN);
+c7 = round(coeff(p, 7), SG, RN);
+
+// Apply the net offsets from coefficient search and rounding refinement.
+// Near binary32 midpoints, the linear program maximizes the minimum
+// predicted rounding margin. Offsets are in absolute coefficient units.
+c3_lo = round(c3_lo + 0x1.3a7p-39, SG, RN);
+c4_lo = round(c4_lo + 0x1.15411p-33, SG, RN);
+c5 = round(c5 - 0x1p-29, SG, RN);
+c6 = round(c6 - 0x1.8p-27, SG, RN);
+c7 = round(c7 + 0x1.91e8p-23, SG, RN);
+
+// Evaluate the tail T and the remaining steps of Q by Horner's rule.
+t = c5 + x * (c6 + x * c7);
+q = 1 + x * (c2 + x * (c3 + c3_lo + x * (c4 + c4_lo + x * t)));
+pff = 1 + x * q;
+
 display = hexadecimal!;
-pff = 0;
-for i from 0 to 7 do {
-  print(high_words[i]);
-  print(low_words[i]);
-  pff = pff + (high_words[i] + low_words[i]) * x^i;
-};
+print("C2 =", c2);
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C6 =", c6);
+print("C7 =", c7);
+print("Polynomial =", pff);
 
-print("Polynomial:", pff);
 display = decimal!;
-print("Relative error (estimated):", dirtyinfnorm((pff - f) / f, d));
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

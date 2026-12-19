@@ -1,45 +1,72 @@
-// Generate the degree-4 horner_2 polynomial for expf_float_horner_2.h with N = 256.
-// N is the number of lookup table entries.
+// Generate the degree-4 polynomial for expf_float_horner_2.h with N = 256.
 // Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_256.sollya
 
-prec = 165!;
+prec = 256!;
 
-pretty = proc(u) {
-  return ~(floor(u * 1000) / 1000);
-};
-
+n = 256;
 f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-d = [-log(2) / 512; log(2) / 512];
-
-// Reproduce the historical Estrin N=256 fit for the same table and fixed
-// order of reconstruction. The historical search selected the offsets
-// by maximizing the minimum signed margin on near-midpoint inputs.
-p = taylor(f, 4, 0);
-offset = 0x1.0fc34ep-38 * x - 0x1.474d42p-28 * x^2
-         - 0x1.8ep-18 * x^3 + 0x1.5e0adp-8 * x^4;
-pff = 1;
-display = hexadecimal!;
-print("Coefficients {lo, hi}, degrees 1 through 4:");
-for i from 1 to 4 do {
-  c = round(coeff(p, i), SG, RN) + coeff(offset, i);
-  ch = round(c, SG, RN);
-  cl = 0;
-  if i <= 2 then cl = round(c - ch, SG, RN);
-  pff = pff + (ch + cl) * x ^ i;
-  print("{", cl, ",", ch, "}");
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("\nPolynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 57102 * bound_ulp; bound + 35019 * bound_ulp];
 
-// Approximation errors on d, excluding errors from floating-point polynomial
-// evaluation and range reduction.
+// Start from the nearest binary32 Taylor coefficients.
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+
+// Refine the fit by perturbing c3 and c4 in ULPs and the quadratic bias
+// in multiples of 2^-24. Use the following maximum absolute changes per
+// trial, from coarse to fine, rounding each updated parameter to binary32.
+//   c3: 512, 64, 4 ULPs
+//   c4: 131072, 4096, 128 ULPs
+//   quadratic_bias: 16384, 512, 16 ULPs of 1/2
+//   c1_lo: 2^-37, 2^-39, 2^-42
+//   c2_lo: 2^-27, 2^-30, 2^-34
+//   x2_shift: 2^-35, 2^-38, 2^-42
+//
+// Test inputs near binary32 rounding midpoints. Compare the result after
+// table reconstruction and round-to-odd correction with a correctly
+// rounded reference. The values below reproduce the selected fit.
+c3 = c3 + 16 * ulp32(c3);
+c4 = c4 - 6530 * ulp32(c4);
+c1_lo = -0x1.34077ap-39;
+c2_lo = -0x1.37182cp-32;
+quadratic_bias = -16823 * ulp32(1/2);
+x2_shift = 0x1.4cb8b2p-37;
+
+// The residual uses x + x^2/2, so the high-word bias cancels in P.
+// The shift remains in the polynomial correction.
+// Evaluate the even and odd branches of Q by Horner's rule in z.
+z = x^2 + x2_shift;
+even = c1_lo + z * c3;
+odd = c2_lo + z * c4;
+q = even + x * odd;
+pff = 1 + x + x^2/2 + x * q;
+
+display = hexadecimal!;
+print("C1_LO =", c1_lo);
+print("C2_LO =", c2_lo);
+print("C3 =", c3);
+print("C4 =", c4);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("X2_SHIFT =", x2_shift);
+print("Polynomial =", pff);
+
 display = decimal!;
-err_rel = dirtyinfnorm((pff - f) / f, d);
-print("\nRelative error (estimate):", err_rel);
-print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
-print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
 
 quit;

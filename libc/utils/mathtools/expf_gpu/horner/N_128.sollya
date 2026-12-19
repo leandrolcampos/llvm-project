@@ -1,60 +1,64 @@
-// Generate the degree-4 Horner polynomial for expf_float_horner.h with N = 128.
-// N is the number of lookup table entries.
+// Generate the degree-4 polynomial for expf_float_horner.h with N = 128.
 // Run with: sollya libc/utils/mathtools/expf_gpu/horner/N_128.sollya
 
-prec = 165!;
+prec = 256!;
 
-pretty = proc(u) {
-  return ~(floor(u * 1000) / 1000);
-};
-
+n = 128;
 f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-d = [-log(2) / 256; log(2) / 256];
+// Fit on the central 7/8 of the nominal domain.
+fit_interval = (7/8) * domain;
 
-// Replay the first proposal from the historical fit for the fused
-// reconstruction. The four integers are the first outputs of std::mt19937
-// seeded with 102. This proposal passed the near-midpoint screening.
-draws = [|2567022848, 1707496179, 2903341646, 1986857202|];
-offset = proc(draw, radius) {
-  return (2 * draw / (2^32 - 1) - 1) * 0.045 * radius;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-fit_c1_lo = round(offset(draws[0], 1.5e-12), SG, RN);
-fit_c2_lo = round(-0x1.d7e534p-32 + offset(draws[1], 7.5e-10), SG, RN);
-c3 = round(0x1.55555ep-3 + offset(draws[2], 4e-7), SG, RN);
-c4 = round(0x1.566484p-5 + offset(draws[3], 0.00025), SG, RN);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 28580 * bound_ulp; bound + 17538 * bound_ulp];
 
-// Match the fitted linear correction through shift * c3 and remove the
-// contribution to degree 2 before rounding the evaluator constants.
-shift = fit_c1_lo / c3;
-x2_shift = round(shift, SG, RN);
-c2_lo = round(fit_c2_lo - shift * c4, SG, RN);
+// Keep the first three Taylor coefficients fixed.
+fixed_part = 1 + x + x^2/2;
+p = fpminimax(f, [|3, 4|], [|SG, SG|], fit_interval,
+              relative, fixed_part);
 
-z = x^2 + x2_shift;
-pff = 1 + x + x^2/2 + z * (c2_lo + x * (c3 + x * c4));
+c3 = round(coeff(p, 3), SG, RN);
+c4 = round(coeff(p, 4), SG, RN);
 
-// Retain the reconstruction bias used by the fitted evaluator.
-c2_approx = 1/2 - 0x1p-9;
+// Sample the high-word quadratic coefficient on the binary32 grid within
+// 1/2 +/- 250000 * 2^(-25). Independently sample c2_lo uniformly in
+// [-1e-9, 1e-9] and round it to binary32. The bias affects rounding in the
+// table product and cancels in the residual. Only c2_lo enters P.
+//
+// Screen the compensated reconstruction near binary32 rounding midpoints.
+// Check the selected pair against the reference for all binary32 inputs.
+// The selected high word lies 28903 binary32 ULPs above 1/2.
+c2_ulp = ulp32(1/2);
+quadratic_bias = 28903 * c2_ulp;
+c2_lo = -0x1.0d6788p-47;
+
+// Evaluate Q by Horner's rule in x.
+q = c2_lo + x * (c3 + x * c4);
+pff = fixed_part + x^2 * q;
 
 display = hexadecimal!;
-print("Square shift, then tail coefficients:");
-print(x2_shift);
-print(c2_lo);
-print(c3);
-print(c4);
-print("High-word quadratic bias:", c2_approx);
+print("C2_LO =", c2_lo);
+print("C3 =", c3);
+print("C4 =", c4);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("Polynomial =", pff);
 
-print("\nPolynomial:", pff);
-
-// Approximation errors on d, excluding errors from floating-point polynomial
-// evaluation and range reduction.
 display = decimal!;
-err_rel = dirtyinfnorm((pff - f) / f, d);
-print("\nRelative error (estimate):", err_rel);
-print("Relative error in bits (estimate):", pretty(-log2(err_rel)));
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
-print("Absolute error (estimate):", dirtyinfnorm(pff - f, d));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
 
 quit;

@@ -1,28 +1,75 @@
-// Generate the degree-10 polynomial for expf_float_horner.h
-// using Horner without a lookup table (N = 1).
+// Generate the degree-10 polynomial for expf_float_horner.h with N = 1.
 // Run with: sollya libc/utils/mathtools/expf_gpu/horner/N_1.sollya
 
-prec = 165!;
-f = exp(x);
-h = log(2) / 2;
-d = [-0.98 * h; 0.98 * h];
+prec = 256!;
 
+n = 1;
+f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
+
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = 2^(floor(log2(bound)) - 23);
+eval_interval = [-bound - 209 * bound_ulp; bound + 127 * bound_ulp];
+
+fit_interval = (49/50) * domain;
+
+// Fix the first three Taylor coefficients. Fit c3 through c5 with extra
+// precision and split each into two binary32 words.
 p = fpminimax(f, [|3, ..., 10|], [|49, 49, 49, 23, 23, 23, 23, 23|],
-              d, relative, floating, 1 + x + x^2/2);
+              fit_interval, relative, floating, 1 + x + x^2/2);
+
+c3 = round(coeff(p, 3), SG, RN);
+c3_lo = round(coeff(p, 3) - c3, SG, RN);
+c4 = round(coeff(p, 4), SG, RN);
+c4_lo = round(coeff(p, 4) - c4, SG, RN);
+c5 = round(coeff(p, 5), SG, RN);
+c5_lo = round(coeff(p, 5) - c5, SG, RN);
+c6_full = round(coeff(p, 6), SG, RN);
+c7 = round(coeff(p, 7), SG, RN);
+c8 = round(coeff(p, 8), SG, RN);
+c9 = round(coeff(p, 9), SG, RN);
+c10 = round(coeff(p, 10), SG, RN);
+
+// Split c6_full exactly so q5.hi can be computed independently of T.
+// Choose c6_lo by search instead of taking a rounding residual.
+// For j = 0,...,4095, try offsets
+// (-1)^(j+1) * (1 + floor(j/2)) * stride * 2^-33, with strides 1, 16,
+// 64 and 256 in successive groups of 1024. Test the compensated evaluation
+// with x * (c6_lo + x * T) in the low word of q5. The first split that
+// passed 161055 hard inputs used j = 2049. Verify all binary32 inputs.
+c6_lo = 65600 * 2^(-33);
+c6 = round(c6_full - c6_lo, SG, RN);
+
+// Evaluate T and the remaining steps of Q by Horner's rule.
+t = c7 + x * (c8 + x * (c9 + x * c10));
+q = 1/2 + x * (c3 + c3_lo + x * (c4 + c4_lo + x *
+    (c5 + c5_lo + x * (c6 + c6_lo + x * t))));
+pff = 1 + x + x^2 * q;
 
 display = hexadecimal!;
-pff = 0;
-for i from 0 to 10 do {
-  hi = round(coeff(p, i), SG, RN);
-  lo = 0;
-  if (i >= 3 && i <= 5) then lo = round(coeff(p, i) - hi, SG, RN);
-  print(hi);
-  print(lo);
-  pff = pff + (hi + lo) * x^i;
-};
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C5_LO =", c5_lo);
+print("C6 =", c6);
+print("C6_LO =", c6_lo);
+print("C7 =", c7);
+print("C8 =", c8);
+print("C9 =", c9);
+print("C10 =", c10);
+print("Polynomial =", pff);
 
-print("Polynomial:", pff);
 display = decimal!;
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, [-h; h], relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

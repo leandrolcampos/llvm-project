@@ -1,34 +1,69 @@
-// Generate the degree-5 second-order Horner polynomial for expf_float_horner_2.h with N = 64.
+// Generate the degree-4 polynomial for expf_float_horner_2.h with N = 64.
 // Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_64.sollya
 
-prec = 165!;
+prec = 256!;
 
+// Screen nearby coefficients on inputs close to binary32 rounding
+// boundaries. Require both the adjusted low word and the exact sum of
+// the two low terms to give the correctly rounded result after scaling.
+n = 64;
 f = exp(x);
-d = [-log(2) / 128; log(2) / 128];
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-// Fix the constant and quadratic Taylor terms. The fitted linear term
-// rounds to 1 in binary32.
-part = 1 + x^2/2;
-pf = part + remez((f - part) / f, [|1, 3, 4, 5|], d, 1/f, 1e-5);
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
 
-c1 = round(coeff(pf, 1), SG, RN);
-c3 = round(coeff(pf, 3), SG, RN);
-c4 = round(coeff(pf, 4), SG, RN);
-c5 = round(coeff(pf, 5), SG, RN);
-pff = 1 + c1 * x + x^2 * (1/2 + x^2 * c4 + x * (c3 + x^2 * c5));
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 14240 * bound_ulp; bound + 8719 * bound_ulp];
 
-// Reuse the quadratic bias from the starting N = 64 reconstruction.
-c2_approx = 1/2 - 0x1p-12;
+// Express the selected cubic and quartic coefficients in ULPs of the
+// nearest binary32 Taylor coefficients.
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+c3 = c3 + 14 * ulp32(c3);
+c4 = c4 + 5464 * ulp32(c4);
+
+// Refine the linear and quadratic corrections near binary32 rounding
+// midpoints with the compensated evaluation and fused table product.
+// For z = x^2 + x2_shift, the effective linear and quadratic corrections
+// are x2_shift * c3 and c2_lo + 2 * x2_shift * c4. The shift also adds
+// the constant x2_shift * (c2_lo + x2_shift * c4).
+// For target corrections a and b, solve x2_shift = a / c3 first, then
+// c2_lo = b - 2 * x2_shift * c4. Round both parameters to binary32.
+x2_shift = -0x1.00f1cp-38;
+c2_lo = -0x1.c3032cp-32;
+
+// Vary the high-word bias to control rounding in the reconstruction.
+// The residual restores the quadratic term, so the bias cancels in P.
+quadratic_bias = 1918 * ulp32(1/2);
+
+// Evaluate the even branch in z. The odd branch is constant.
+z = x^2 + x2_shift;
+even = c2_lo + z * c4;
+odd = c3;
+q = even + x * odd;
+pff = 1 + x + x^2/2 + z * q;
 
 display = hexadecimal!;
-print("Linear coefficient:", c1);
-print("Tail coefficients:", c3, c4, c5);
-print("High-word quadratic bias:", c2_approx);
-print("\nPolynomial:", pff);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("X2_SHIFT =", x2_shift);
+print("C2_LO =", c2_lo);
+print("C3 =", c3);
+print("C4 =", c4);
+print("Polynomial =", pff);
 
-// The enclosure covers the represented polynomial on d.
 display = decimal!;
-print("\nRelative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
 
 quit;

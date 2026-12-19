@@ -117,7 +117,8 @@ namespace float_eval_cr_rn {
 
 // Designed for GPU performance. Correctly rounded only in round-to-nearest,
 // ties-to-even mode. Requires single-precision FMA. Does not support errno
-// or floating-point exception reporting.
+// or floating-point exception reporting. Validated with -fno-fast-math
+// and -ffp-contract=off on NVPTX and AMDGPU.
 LIBC_INLINE float expf(float x) {
   using FPBits = fputil::FPBits<float>;
   using FPBounds = math::check::exp_internal::Bounds<float>;
@@ -127,23 +128,25 @@ LIBC_INLINE float expf(float x) {
   uint32_t x_u = x_bits.uintval();
   uint32_t x_abs_u = x_u & 0x7fff'ffffU;
 
+  // Largest binary32 input for which exp(x) rounds to zero in RN.
+  constexpr float ZERO_THRESHOLD = -0x1.9fe36ap+6f;
+
   // |x| <= 2^-25
   bool is_tiny = x_abs_u <= 0x3300'0000U;
 
-  // x >= log(2^127 * (2 - 2^-23)) or x is nan
-  bool should_overflow = x_u >= FPBounds::UPPER_BITS && x_u < 0x8000'0000U;
+  // Negate the comparison to include NaNs of either sign.
+  bool produces_inf_or_nan = !(x < FPBounds::UPPER);
 
-  // x <= log(2^-150) or x is nan
-  bool should_underflow = x_u >= 0xc2cf'f1b5U;
+  // x <= log(2^-150)
+  bool produces_zero = x <= ZERO_THRESHOLD;
 
-  // x is nan with its sign bit set
-  bool is_neg_nan = should_underflow && x_bits.is_nan();
+  // Use a symmetric interval for range reduction to keep the conversion
+  // to int defined. Positive inputs above the overflow threshold may still
+  // undergo range reduction, but their results are discarded below.
+  float x_safe = !(FPBits(x_abs_u).get_val() < -ZERO_THRESHOLD) ? 0.0f : x;
 
   // log(2^-150) < x < log(2^-126)
-  bool produces_subnormal = x_u >= FPBounds::LOWER_BITS && !should_underflow;
-
-  // Use x_safe for range reduction to keep the conversion to int defined
-  float x_safe = (should_underflow || should_overflow) ? 0.0f : x;
+  bool produces_subnormal = x_safe <= FPBounds::LOWER;
 
   // Range reduction:
   //   n = round(N * x * log2(e))
@@ -183,15 +186,19 @@ LIBC_INLINE float expf(float x) {
   float r_hi = fputil::multiply_add(-n, LOG_2_INV_N_HI, x_safe);
   fputil::FloatFloat r_lo = fputil::quick_mult(-n, LOG_2_INV_N_LO);
 
+  // FastTwoSum is exact in round-to-nearest even when |r_hi| < |r_lo.hi|.
+  // For nonzero r_lo.hi, r_hi is an integer multiple of ulp(r_lo.hi), as
+  // required by Theorem 1 of Jeannerod and Zimmermann, "FastTwoSum revisited".
   fputil::FloatFloat r = fputil::exact_add(r_hi, r_lo.hi);
+
   r.lo += r_lo.lo;
 
   // Approximate e^u = 2^(j / N) * e^r, where u = r + j * log(2) / N. For N = 1,
   // j = 0, so u = r.
 #ifdef LIBC_MATH_EXPF_USES_NO_TABLE
-  fputil::FloatFloat exp_u = expf_internal::exp_eval(r);
+  auto exp_u = expf_internal::exp_eval(r);
 #else
-  fputil::FloatFloat exp_u = expf_internal::exp_eval(
+  auto exp_u = expf_internal::exp_eval(
       r, {expf_internal::EXPF_TABLE[j].lo, expf_internal::EXPF_TABLE[j].hi});
 #endif
 
@@ -202,8 +209,11 @@ LIBC_INLINE float expf(float x) {
   constexpr float INF = FPBits::inf().get_val();
 
   res = is_tiny ? 1.0f : res;
-  res = should_overflow ? x + INF : res;
-  res = should_underflow ? (is_neg_nan ? x : 0.0f) : res;
+
+  // Adding infinity also quiets signaling NaNs of either sign.
+  res = produces_inf_or_nan ? x + INF : res;
+
+  res = produces_zero ? 0.0f : res;
 
   return res;
 }

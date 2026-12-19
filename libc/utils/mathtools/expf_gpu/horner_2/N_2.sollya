@@ -1,75 +1,83 @@
-// Search provenance: .project/expf-search-n1-n2/manifest.json and run.py.
-// This degree-8 seed uses binary32 coefficient words. The refinement
-// maximizes the minimum signed distance to an RN-even boundary on the
-// first 4096 MPFR midpoint cases, with ties by mismatch count and candidate
-// ID. It uses two passes of offsets of at most two binary32 steps and up
-// to two rounds of a bounded max-margin linear fit for each refined seed.
-// The hexadecimal offsets below reproduce the net change to the seed.
+// Generate the degree-8 polynomial for expf_float_horner_2.h with N = 2.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_2.sollya
 
-// Generate the degree-8 polynomial for horner_2 with N = 2.
-// The fixed terms and interval below are the inputs to the selected fit.
+prec = 256!;
 
-// Generate the degree-8 polynomial for expf_float_estrin_tail.h with N = 2.
-// N is the number of lookup table entries.
-// Run with: sollya libc/utils/mathtools/expf_gpu/estrin_tail/N_2.sollya
-
-prec = 165!;
-
-pretty = proc(u) {
-  return ~(floor(u * 1000) / 1000);
-};
-
+n = 2;
 f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-d = [-log(2) / 4; log(2) / 4];
-
-// Float-float coefficients (degrees 3 and 4) use 48 bits;
-// degrees 5 through 8 use 23 bits.
-d_approx = [-1.02 * log(2) / 4; 0.98 * log(2) / 4];
-pf = fpminimax(f, [|3, ..., 8|], [|48, 48, 23, 23, 23, 23|],
-               d_approx, relative, floating, 1 + x + x^2/2);
-
-p = pf;
-
-// Round each coefficient to the word representation used by the evaluator.
-c0_hi = round(coeff(p, 0), SG, RN);
-c0_lo = 0;
-c1_hi = round(coeff(p, 1), SG, RN);
-c1_lo = 0;
-c2_hi = round(coeff(p, 2), SG, RN);
-c2_lo = 0;
-c3_hi = round(coeff(p, 3), SG, RN);
-c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
-c4_hi = round(coeff(p, 4), SG, RN);
-c4_lo = round(coeff(p, 4) - c4_hi, SG, RN);
-c5_hi = round(coeff(p, 5), SG, RN);
-c5_lo = 0;
-c6_hi = round(coeff(p, 6), SG, RN);
-c6_lo = 0;
-c7_hi = round(coeff(p, 7), SG, RN);
-c7_lo = 0;
-c8_hi = round(coeff(p, 8), SG, RN);
-c8_lo = 0;
-
-// Apply the net offsets selected by the deterministic boundary refinement.
-c3_lo = round(c3_lo + (0x1p-49), SG, RN);
-c4_lo = round(c4_lo + (0x1p-51), SG, RN);
-c7_hi = round(c7_hi + (-0x1p-34), SG, RN);
-c8_hi = round(c8_hi + (-0x1p-37), SG, RN);
-
-high_words = [|c0_hi, c1_hi, c2_hi, c3_hi, c4_hi, c5_hi, c6_hi, c7_hi, c8_hi|];
-low_words = [|c0_lo, c1_lo, c2_lo, c3_lo, c4_lo, c5_lo, c6_lo, c7_lo, c8_lo|];
-display = hexadecimal!;
-pff = 0;
-for i from 0 to 8 do {
-  print(high_words[i]);
-  print(low_words[i]);
-  pff = pff + (high_words[i] + low_words[i]) * x^i;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("Polynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 411 * bound_ulp; bound + 247 * bound_ulp];
+
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+c5 = round(1/120, SG, RN);
+c6 = round(1/720, SG, RN);
+c7 = round(1/5040, SG, RN);
+c8 = round(1/40320, SG, RN);
+
+c3_lo = round(1/6 - c3, SG, RN);
+c4_lo = round(1/24 - c4, SG, RN);
+
+// Start from the rounded Taylor coefficients and the residuals of c3 and c4.
+// Vary their binary32 words in ULP steps and test the compensated evaluation
+// near rounding boundaries. The offsets below reproduce the selected words.
+c3_lo = c3_lo + 21014 * ulp32(c3_lo);
+c4_lo = c4_lo - 644133 * ulp32(c4_lo);
+c5 = c5 - 3 * ulp32(c5);
+c6 = c6 + 57 * ulp32(c6);
+c7 = c7 + 10259 * ulp32(c7);
+c8 = c8 - 78516 * ulp32(c8);
+
+// With the coefficients fixed, vary the high word in both directions and
+// recover the residual with the original c3. This shift changes intermediate
+// rounding and cancels in the real polynomial.
+cubic_bias = -417 * ulp32(c3);
+
+// Sweep the high word of c4 in one-ULP steps starting at -32768 ULPs.
+// For each shift, round the adjusted low word to binary32. This can change
+// the sum c4 + c4_lo, so use both updated words in the error bound below.
+// The first split to pass all 161055 hard inputs used a shift of +5638 ULPs.
+c4_shift = 5638 * ulp32(c4);
+c4 = c4 + c4_shift;
+c4_lo = round(c4_lo - c4_shift, SG, RN);
+
+// Express the even and odd parts of Q in Horner form in y. The binary32
+// evaluation distributes their contributions between the two words of Q.
+y = x^2;
+even = c3 + c3_lo + y * (c5 + y * c7);
+odd = c4 + c4_lo + y * (c6 + y * c8);
+q = even + x * odd;
+pff = 1 + x + x^2/2 + x^3 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C6 =", c6);
+print("C7 =", c7);
+print("C8 =", c8);
+print("CUBIC_BIAS =", cubic_bias);
+print("Polynomial =", pff);
+
 display = decimal!;
-print("Relative error (estimated):", dirtyinfnorm((pff - f) / f, d));
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

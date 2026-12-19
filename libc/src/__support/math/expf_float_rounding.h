@@ -7,41 +7,74 @@
 //===----------------------------------------------------------------------===//
 ///
 /// \file
-/// Shared low-word rounding for float-only implementations of expf.
+/// Addition with rounding to odd for float-only implementations of expf.
 ///
 //===----------------------------------------------------------------------===//
 
 #ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_ROUNDING_H
 #define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_ROUNDING_H
 
+#include "hdr/stdint_proxy.h"
+#include "src/__support/FPUtil/BasicOperations.h"
 #include "src/__support/FPUtil/FPBits.h"
 #include "src/__support/common.h"
 #include "src/__support/macros/config.h"
+#include "src/__support/macros/properties/architectures.h"
 
 namespace LIBC_NAMESPACE_DECL {
-namespace math::float_eval_cr_rn::expf_internal {
+namespace math {
+namespace float_eval_cr_rn {
+namespace expf_internal {
 
-// Prevent an inexact low sum from creating a midpoint for the final RN-even
-// addition. Only powers of two can coincide with such a midpoint. Comparing
-// corr with its recovered value gives the direction of the one-ULP adjustment.
-LIBC_ALWAYS_INLINE float round_low_sum_to_odd(float base, float corr) {
-  float lo_sum = base + corr;
-  float recovered_corr = lo_sum - base;
-  using Bits = fputil::FPBits<float>;
+// Approximate exp(u) by hi + (lo.base + lo.corr). Keep the two low terms
+// separate until reconstruction. Their magnitudes need not be ordered.
+struct EvalResult {
+  struct {
+    float corr;
+    float base;
+  } lo;
+  float hi;
+};
 
-  bool has_residual = corr != recovered_corr;
-  bool is_residual_positive = corr > recovered_corr;
+// Add two binary32 values with rounding to odd (RO). Return the exact sum
+// if representable. Otherwise, choose the adjacent binary32 value with an
+// odd significand. The inputs are finite, the sum does not overflow and
+// subnormals are preserved.
+LIBC_INLINE float fadd_ro(float a, float b) {
+  using FPBits = fputil::FPBits<float>;
 
-  uint32_t lo_sum_u = Bits(lo_sum).uintval();
-  bool should_round_to_odd =
-      (lo_sum_u & Bits::FRACTION_MASK) == 0 && has_residual;
-  uint32_t rounding_adj =
-      ((lo_sum > 0.0f) == is_residual_positive) ? 1U : uint32_t(-1);
-  lo_sum_u += should_round_to_odd ? rounding_adj : 0U;
-  return Bits(lo_sum_u).get_val();
+#if defined(LIBC_TARGET_ARCH_IS_NVPTX) && __has_builtin(__nvvm_add_rm_f) &&    \
+    __has_builtin(__nvvm_add_rp_f)
+  // For an inexact sum the directed results are consecutive, so exactly
+  // one has its low bit set.
+  float lower = __nvvm_add_rm_f(a, b);
+  float upper = __nvvm_add_rp_f(a, b);
+  return (FPBits(lower).uintval() & 1U) ? lower : upper;
+#else
+  // FastTwoSum recovers the exact error in round-to-nearest, ties-to-even.
+  // Compute the sum independently of the magnitude comparison and subtract
+  // the larger operand first when recovering the error.
+  bool swap = fputil::abs(a) < fputil::abs(b);
+  float sum = a + b;
+  float small = swap ? a : b;
+  float large = swap ? b : a;
+  float error = small - (sum - large);
+
+  // Opposite signs mean the rounded magnitude is too large. For an even
+  // encoding, subtracting one before setting the low bit selects the
+  // smaller neighbor in magnitude. Setting the bit alone selects the
+  // larger one. Both operations leave an odd encoding unchanged.
+  uint32_t sum_bits = FPBits(sum).uintval();
+  uint32_t error_bits = FPBits(error).uintval();
+  uint32_t decrease = ((sum_bits ^ error_bits) & FPBits::SIGN_MASK) != 0;
+  uint32_t odd = (sum_bits - decrease) | 1U;
+  return error == 0.0f ? sum : FPBits(odd).get_val();
+#endif
 }
 
-} // namespace math::float_eval_cr_rn::expf_internal
+} // namespace expf_internal
+} // namespace float_eval_cr_rn
+} // namespace math
 } // namespace LIBC_NAMESPACE_DECL
 
 #endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_ROUNDING_H

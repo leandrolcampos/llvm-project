@@ -1,28 +1,81 @@
-// Generate the degree-10 polynomial for expf_float_horner_2.h
-// using second-order Horner without a lookup table (N = 1).
+// Generate the degree-10 polynomial for expf_float_horner_2.h with N = 1.
 // Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_1.sollya
 
-prec = 165!;
+prec = 256!;
+
+n = 1;
 f = exp(x);
-h = log(2) / 2;
-d = [-1.2 * h; h];
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-p = fpminimax(f, [|3, ..., 10|], [|48, 48, 48, 23, 23, 23, 23, 23|],
-              d, relative, floating, 1 + x + x^2/2);
-
-display = hexadecimal!;
-pff = 0;
-for i from 0 to 10 do {
-  hi = round(coeff(p, i), SG, RN);
-  lo = 0;
-  if (i >= 3 && i <= 5) then lo = round(coeff(p, i) - hi, SG, RN);
-  print(hi);
-  print(lo);
-  pff = pff + (hi + lo) * x^i;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("Polynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 209 * bound_ulp; bound + 127 * bound_ulp];
+
+// Round each Taylor coefficient to binary32. For split coefficients,
+// also round the residual to obtain the initial low word.
+c3 = round(1/6, SG, RN);
+c3_lo = round(1/6 - c3, SG, RN);
+c4 = round(1/24, SG, RN);
+c4_lo = round(1/24 - c4, SG, RN);
+c5 = round(1/120, SG, RN);
+c5_lo = round(1/120 - c5, SG, RN);
+c6 = round(1/720, SG, RN);
+c6_lo = round(1/720 - c6, SG, RN);
+c7 = round(1/5040, SG, RN);
+c8 = round(1/40320, SG, RN);
+c9 = round(1/362880, SG, RN);
+c10 = round(1/3628800, SG, RN);
+
+// Apply the fitted offsets in ULPs of the initial binary32 words. Keep the
+// high words of c3 through c6 fixed. To refine the offsets, vary the low
+// words and c7 through c10, evaluating both Horner chains in x^2. Compare
+// the reconstructed result, including the round-to-odd correction, with a
+// correctly rounded reference for inputs near binary32 rounding midpoints.
+c3_lo = c3_lo - 993 * ulp32(c3_lo);
+c4_lo = c4_lo + 5963 * ulp32(c4_lo);
+c5_lo = c5_lo + 1251575 * ulp32(c5_lo);
+c6_lo = c6_lo - 6748044 * ulp32(c6_lo);
+c7 = c7 - 56 * ulp32(c7);
+c8 = c8 + 133 * ulp32(c8);
+c9 = c9 + 33515 * ulp32(c9);
+c10 = c10 - 19269 * ulp32(c10);
+
+// Evaluate the even and odd branches of Q by Horner's rule in y.
+y = x^2;
+even = c3 + c3_lo + y * (c5 + c5_lo + y * (c7 + y * c9));
+odd = c4 + c4_lo + y * (c6 + c6_lo + y * (c8 + y * c10));
+q = even + x * odd;
+pff = 1 + x + x^2/2 + x^3 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C5_LO =", c5_lo);
+print("C6 =", c6);
+print("C6_LO =", c6_lo);
+print("C7 =", c7);
+print("C8 =", c8);
+print("C9 =", c9);
+print("C10 =", c10);
+print("Polynomial =", pff);
+
 display = decimal!;
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, [-h; h], relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;

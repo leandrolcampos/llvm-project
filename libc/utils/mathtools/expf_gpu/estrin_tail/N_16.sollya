@@ -1,43 +1,59 @@
-// Generate the degree-6 polynomial for expf_float_estrin_tail.h
-// using Horner with an Estrin tail and a lookup table of N = 16 entries.
+// Generate the degree-6 polynomial for expf_float_estrin_tail.h with N = 16.
 // Run with: sollya libc/utils/mathtools/expf_gpu/estrin_tail/N_16.sollya
 
-prec = 165!;
+prec = 256!;
+
+n = 16;
 f = exp(x);
-h = log(2) / 32;
-d = [-1.2 * h; h];
+h = log(2) / (2 * n);
+domain = [-h; h];
 
-// Fix the quadratic at 1/2 and the quartic two binary32 ULPs from RN(1/24).
-c4 = round(1/24, SG, RN) + 2 * 0x1p-28;
-part = 1 + x + x^2/2 + c4 * x^4;
-p = fpminimax(f, [|3, 5, 6|], [|49, 24, 24|], d, relative, floating, part);
-
-c3_hi = round(coeff(p, 3), SG, RN);
-c3_lo = round(coeff(p, 3) - c3_hi, SG, RN);
-c5 = round(coeff(p, 5), SG, RN);
-c6 = round(coeff(p, 6), SG, RN);
-
-// Refine the initial coefficients by local ULP search and linear programming.
-// For inputs where exp(x) is near a binary32 midpoint, the linear program
-// maximizes the minimum predicted rounding margin.
-// Each offset is in binary32 ULPs of the corresponding word before refinement.
-c3_lo = round(c3_lo - 1943635 * 0x1p-51, SG, RN);
-c4 = round(c4 - 3 * 0x1p-28, SG, RN);
-c5 = round(c5 + 1974 * 0x1p-30, SG, RN);
-c6 = round(c6 + 16124 * 0x1p-33, SG, RN);
-
-high_words = [|1, 1, 1/2, c3_hi, c4, c5, c6|];
-low_words = [|0, 0, 0, c3_lo, 0, 0, 0|];
-display = hexadecimal!;
-pff = 0;
-for i from 0 to 6 do {
-  print(high_words[i]);
-  print(low_words[i]);
-  pff = pff + (high_words[i] + low_words[i]) * x^i;
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
 };
 
-print("Polynomial:", pff);
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 3550 * bound_ulp; bound + 2140 * bound_ulp];
+
+// Round the Taylor coefficients to binary32.
+c3 = round(1/6, SG, RN);
+c3_lo = round(1/6 - c3, SG, RN);
+c4 = round(1/24, SG, RN);
+c5 = round(1/120, SG, RN);
+c6 = round(1/720, SG, RN);
+
+// Apply the offsets selected with the compensated FP32 reconstruction in
+// ULPs of each initial word.
+c3_lo = c3_lo - 1849275 * ulp32(c3_lo);
+c4 = c4 - ulp32(c4);
+c5 = c5 + 1920 * ulp32(c5);
+c6 = c6 - 144614 * ulp32(c6);
+
+// Fold c3 into the high word of Q and start the Estrin tail with c3_lo.
+t0 = c3_lo + x * c4;
+t1 = c5 + x * c6;
+t = t0 + x^2 * t1;
+q = 1/2 + x * (c3 + t);
+pff = 1 + x + x^2 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C5 =", c5);
+print("C6 =", c6);
+print("Polynomial =", pff);
+
 display = decimal!;
-print("Relative error (certified enclosure):",
-      supnorm(pff, f, d, relative, 0x1p-20));
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
 quit;
