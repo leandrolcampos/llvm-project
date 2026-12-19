@@ -22,7 +22,9 @@
 #include "src/__support/math/expf_float_config.h"
 #include "src/__support/math/expf_float_rounding.h"
 
-#if defined(LIBC_MATH_EXPF_USES_HORNER_SCHEME)
+#if LIBC_MATH_EXPF_TABLE_SIZE == 512 || LIBC_MATH_EXPF_TABLE_SIZE == 1024
+#include "src/__support/math/expf_float_short.h"
+#elif defined(LIBC_MATH_EXPF_USES_HORNER_SCHEME)
 #include "src/__support/math/expf_float_horner.h"
 #elif defined(LIBC_MATH_EXPF_USES_HORNER_2_SCHEME)
 #include "src/__support/math/expf_float_horner_2.h"

@@ -1,0 +1,46 @@
+// Reproduce the degree-3 fit for expf_float_short.h with N = 1024.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_1024.sollya
+
+prec = 256!;
+
+n = 1024;
+f = exp(x);
+bound = round(log(2) / (2 * n), SG, RN);
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
+
+// The extrema of r.hi come from binary32 range reduction with FMA and
+// round-to-nearest, ties-to-even, on (-0x1.9fe36ap+6, 0x1.62e43p+6).
+eval_interval = [-bound - 228863 * ulp32(bound);
+                  bound + 140532 * ulp32(bound)];
+
+// The discrete search perturbed the Taylor coefficients and the split
+// of the quadratic term, checking the reconstructed binary32 result
+// against a correctly rounded reference. Reproduce the selected offsets.
+// The high coefficient cancels when adding the residual x + x^2/2 - h.
+high = 1/2 - 80883 * ulp32(1/4);
+c3 = round(1/6, SG, RN);
+c3 = c3 + 2417 * ulp32(c3);
+c2 = 0x1.dba062p-29;
+shift = -0x1.9895ccp-36;
+z = x^2 + shift;
+
+// Both parity blocks of the remaining polynomial are constant.
+q = c2 + x * c3;
+pff = 1 + x + x^2/2 + z * q;
+
+display = hexadecimal!;
+print("HIGH =", high);
+print("C2 =", c2);
+print("C3 =", c3);
+print("SHIFT =", shift);
+print("Polynomial =", canonical(pff));
+
+display = decimal!;
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
+quit;

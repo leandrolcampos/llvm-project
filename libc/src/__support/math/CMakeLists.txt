@@ -3389,6 +3389,19 @@ add_header_library(
 )
 
 add_header_library(
+  expf_float_short
+  HDRS
+    expf_float_short.h
+  DEPENDS
+    .expf_float_config
+    .expf_float_rounding
+    libc.src.__support.FPUtil.double_double
+    libc.src.__support.FPUtil.multiply_add
+    libc.src.__support.common
+    libc.src.__support.macros.config
+)
+
+add_header_library(
   expf_float_utils
   HDRS
     expf_float_utils.h
@@ -3399,6 +3412,7 @@ add_header_library(
     .expf_float_horner
     .expf_float_horner_2
     .expf_float_rounding
+    .expf_float_short
     libc.hdr.stdint_proxy
     libc.src.__support.FPUtil.double_double
     libc.src.__support.FPUtil.fp_bits
