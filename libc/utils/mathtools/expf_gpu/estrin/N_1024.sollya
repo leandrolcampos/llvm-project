@@ -1,4 +1,4 @@
-// Reproduce the degree-4 fit for expf_float_short.h with N = 1024.
+// Generate the degree-3 polynomial for expf_float_estrin.h with N = 1024.
 // Run with: sollya libc/utils/mathtools/expf_gpu/estrin/N_1024.sollya
 
 prec = 256!;
@@ -18,24 +18,24 @@ eval_interval = [-bound - 228863 * ulp32(bound);
 // The discrete search perturbed the Taylor coefficients and the split
 // of the quadratic term, checking the reconstructed binary32 result
 // against a correctly rounded reference. Reproduce the selected offsets.
-// The high coefficient cancels when adding the residual x + x^2/2 - h.
-high = 1/2 - 38371 * ulp32(1/4);
 c3 = round(1/6, SG, RN);
-c3 = c3 - 1387 * ulp32(c3);
-c4 = round(1/24, SG, RN);
-c4 = c4 - 46163 * ulp32(c4);
-shift = -0x1.1c8674p-38;
-z = x^2 + shift;
+c3 = c3 - 317 * ulp32(c3);
+c2_lo = 0x1.6fa6eep-27;
+quadratic_bias = -78755 * ulp32(1/4);
+x2_shift = -0x1.ff8f84p-36;
 
-// Combine the linear and quadratic terms of the Estrin block.
-q = x * c3 + z * c4;
+// The residual uses x + x^2/2, so the high-word bias cancels in P.
+// The shift remains in the polynomial correction.
+z = x^2 + x2_shift;
+// The Estrin tree reduces to a single coefficient pair.
+q = c2_lo + x * c3;
 pff = 1 + x + x^2/2 + z * q;
 
 display = hexadecimal!;
-print("HIGH =", high);
+print("C2_LO =", c2_lo);
 print("C3 =", c3);
-print("C4 =", c4);
-print("SHIFT =", shift);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("X2_SHIFT =", x2_shift);
 print("Polynomial =", canonical(pff));
 
 display = decimal!;

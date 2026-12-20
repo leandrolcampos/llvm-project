@@ -37,12 +37,19 @@
 #define LIBC_MATH_EXPF_CONSTANT_TABLE_THRESHOLD 0
 #endif
 
+// Allow a single 64-bit load per table entry on NVPTX.
+#if defined(LIBC_TARGET_ARCH_IS_NVPTX)
+#define LIBC_MATH_EXPF_TABLE_ALIGN alignas(8)
+#else
+#define LIBC_MATH_EXPF_TABLE_ALIGN
+#endif
+
 #if defined(LIBC_TARGET_ARCH_IS_GPU) &&                                        \
     LIBC_MATH_EXPF_TABLE_SIZE <= LIBC_MATH_EXPF_CONSTANT_TABLE_THRESHOLD
 #define LIBC_MATH_EXPF_TABLE_DECL                                              \
-  __attribute__((opencl_constant)) LIBC_INLINE_VAR
+  LIBC_MATH_EXPF_TABLE_ALIGN __attribute__((opencl_constant)) LIBC_INLINE_VAR
 #else
-#define LIBC_MATH_EXPF_TABLE_DECL LIBC_INLINE_VAR
+#define LIBC_MATH_EXPF_TABLE_DECL LIBC_MATH_EXPF_TABLE_ALIGN LIBC_INLINE_VAR
 #endif
 
 #define LIBC_MATH_EXPF_HORNER_SCHEME 1

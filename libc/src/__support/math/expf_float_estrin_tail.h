@@ -53,8 +53,8 @@ using fputil::FloatFloat;
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 214.935 Gcall/s.
-// Latency: 61.348 ns/call.
+// Throughput: 214.578 Gcall/s.
+// Latency: 61.309 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r) {
   constexpr float C3 = 0x1.555556p-3f;
@@ -138,8 +138,8 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r) {
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 202.318 Gcall/s.
-// Latency: 72.962 ns/call.
+// Throughput: 206.304 Gcall/s.
+// Latency: 70.305 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -222,8 +222,8 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 215.636 Gcall/s.
-// Latency: 68.959 ns/call.
+// Throughput: 218.106 Gcall/s.
+// Latency: 68.216 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -302,12 +302,12 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 //
 // exp_eval FP32 arithmetic operation count: 20.
 // Maximum FP32 arithmetic dependency depth: 9.
-// Estimated register count: 22 per thread for an in-place expf kernel
+// Estimated register count: 21 per thread for an in-place expf kernel
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 232.913 Gcall/s.
-// Latency: 70.066 ns/call.
+// Throughput: 239.397 Gcall/s.
+// Latency: 67.728 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -377,12 +377,12 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 //
 // exp_eval FP32 arithmetic operation count: 20.
 // Maximum FP32 arithmetic dependency depth: 7.
-// Estimated register count: 25 per thread for an in-place expf kernel
+// Estimated register count: 23 per thread for an in-place expf kernel
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 230.344 Gcall/s.
-// Latency: 68.007 ns/call.
+// Throughput: 236.469 Gcall/s.
+// Latency: 66.067 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -450,12 +450,12 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 //
 // exp_eval FP32 arithmetic operation count: 19.
 // Maximum FP32 arithmetic dependency depth: 8.
-// Estimated register count: 22 per thread for an in-place expf kernel
+// Estimated register count: 23 per thread for an in-place expf kernel
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 237.291 Gcall/s.
-// Latency: 67.575 ns/call.
+// Throughput: 246.298 Gcall/s.
+// Latency: 66.503 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -498,8 +498,7 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 
   float exp_u_corr =
       fputil::multiply_add(table_entry.hi, expm1_x.lo, table_entry.lo);
-  exp_u_corr =
-      fputil::multiply_add(table_entry.lo, expm1_x.hi, exp_u_corr);
+  exp_u_corr = fputil::multiply_add(table_entry.lo, expm1_x.hi, exp_u_corr);
 
   return {{exp_u_corr, exp_u_base}, exp_u_hi};
 }
@@ -523,12 +522,12 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 //
 // exp_eval FP32 arithmetic operation count: 15.
 // Maximum FP32 arithmetic dependency depth: 7.
-// Estimated register count: 22 per thread for an in-place expf kernel
+// Estimated register count: 20 per thread for an in-place expf kernel
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 254.675 Gcall/s.
-// Latency: 64.543 ns/call.
+// Throughput: 261.210 Gcall/s.
+// Latency: 63.693 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -557,8 +556,7 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 
   float exp_u_corr =
       fputil::multiply_add(table_entry.lo, expm1_x.hi, table_entry.lo);
-  exp_u_corr =
-      fputil::multiply_add(table_entry.hi, expm1_x.lo, exp_u_corr);
+  exp_u_corr = fputil::multiply_add(table_entry.hi, expm1_x.lo, exp_u_corr);
 
   // Since exp'(x) = exp(x), the first-order correction after multiplying
   // by the table entry is approximately exp_u_hi * r.lo.
@@ -587,12 +585,12 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 //
 // exp_eval FP32 arithmetic operation count: 15.
 // Maximum FP32 arithmetic dependency depth: 6.
-// Estimated register count: 21 per thread for an in-place expf kernel
+// Estimated register count: 20 per thread for an in-place expf kernel
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 258.314 Gcall/s.
-// Latency: 63.245 ns/call.
+// Throughput: 254.822 Gcall/s.
+// Latency: 62.901 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -653,12 +651,12 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 //
 // exp_eval FP32 arithmetic operation count: 16.
 // Maximum FP32 arithmetic dependency depth: 8.
-// Estimated register count: 22 per thread for an in-place expf kernel
+// Estimated register count: 20 per thread for an in-place expf kernel
 // (sm_120, ptxas 13.4).
 //
 // RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 258.258 Gcall/s.
-// Latency: 64.395 ns/call.
+// Throughput: 257.890 Gcall/s.
+// Latency: 63.601 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -698,6 +696,112 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
   // Since exp'(x) = exp(x), the first-order correction after multiplying
   // by the table entry is approximately exp_u_hi * r.lo.
   exp_u_corr = fputil::multiply_add(exp_u_hi, r.lo, exp_u_corr);
+
+  return {{exp_u_corr, exp_u_base}, exp_u_hi};
+}
+
+#elif LIBC_MATH_EXPF_TABLE_SIZE == 512
+
+// Approximates exp(x) on [-log(2)/1024, log(2)/1024] with a degree-3
+// polynomial.
+//
+//   P(x) = 1 + x + x^2/2 + x^2 * Q(x),
+//   Q(x) = c2_lo + x * c3.
+//
+// The Estrin tail reduces to a single linear term.
+//
+// Generated by libc/utils/mathtools/expf_gpu/estrin_tail/N_512.sollya.
+//
+// exp_eval FP32 arithmetic operation count: 13.
+// Maximum FP32 arithmetic dependency depth: 6.
+// Estimated register count: 20 per thread for an in-place expf kernel
+// (sm_120, ptxas 13.4).
+//
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
+// Throughput: 268.077 Gcall/s.
+// Latency: 63.086 ns/call.
+// Both are medians over 12 blocks across two sessions.
+LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
+                                const FloatFloat &table_entry) {
+  constexpr float C2_LO = 0x1.cba15cp-27f;
+  constexpr float C3 = 0x1.55532p-3f;
+  constexpr float QUADRATIC_BIAS = 0x1.1cp-10f;
+
+  float x = r.hi;
+  float x2 = x * x;
+
+  // Bias the quadratic coefficient to control rounding in the table product.
+  FloatFloat expm1_x;
+  expm1_x.hi = fputil::multiply_add(x2, 0.5f + QUADRATIC_BIAS, x);
+
+  // Subtract the biased high word from x + x^2/2 to recover the residual.
+  float half_x = 0.5f * x;
+  float expm1_x_residual = fputil::multiply_add(half_x, x, x - expm1_x.hi);
+  float q = fputil::multiply_add(x, C3, C2_LO);
+  expm1_x.lo = fputil::multiply_add(x2, q, expm1_x_residual);
+
+  float exp_u_hi =
+      fputil::multiply_add(table_entry.hi, expm1_x.hi, table_entry.hi);
+  float exp_u_residual = fputil::multiply_add(table_entry.hi, expm1_x.hi,
+                                              table_entry.hi - exp_u_hi);
+  float exp_u_base = exp_u_residual;
+  float exp_u_corr =
+      fputil::multiply_add(table_entry.lo, expm1_x.hi, table_entry.lo);
+  exp_u_corr = fputil::multiply_add(exp_u_hi, r.lo, exp_u_corr);
+  exp_u_corr = fputil::multiply_add(table_entry.hi, expm1_x.lo, exp_u_corr);
+
+  return {{exp_u_corr, exp_u_base}, exp_u_hi};
+}
+
+#elif LIBC_MATH_EXPF_TABLE_SIZE == 1024
+
+// Approximates exp(x) on [-log(2)/2048, log(2)/2048] with a degree-3
+// polynomial.
+//
+//   P(x) = 1 + x + x^2/2 + x^2 * Q(x),
+//   Q(x) = c2_lo + x * c3.
+//
+// The Estrin tail reduces to a single linear term.
+//
+// Generated by libc/utils/mathtools/expf_gpu/estrin_tail/N_1024.sollya.
+//
+// exp_eval FP32 arithmetic operation count: 13.
+// Maximum FP32 arithmetic dependency depth: 6.
+// Estimated register count: 20 per thread for an in-place expf kernel
+// (sm_120, ptxas 13.4).
+//
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
+// Throughput: 268.065 Gcall/s.
+// Latency: 63.081 ns/call.
+// Both are medians over 12 blocks across two sessions.
+LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
+                                const FloatFloat &table_entry) {
+  constexpr float C2_LO = 0x1.3786f4p-27f;
+  constexpr float C3 = 0x1.5542d4p-3f;
+  constexpr float QUADRATIC_BIAS = 0x1.52ap-10f;
+
+  float x = r.hi;
+  float x2 = x * x;
+
+  // Bias the quadratic coefficient to control rounding in the table product.
+  FloatFloat expm1_x;
+  expm1_x.hi = fputil::multiply_add(x2, 0.5f + QUADRATIC_BIAS, x);
+
+  // Subtract the biased high word from x + x^2/2 to recover the residual.
+  float half_x = 0.5f * x;
+  float expm1_x_residual = fputil::multiply_add(half_x, x, x - expm1_x.hi);
+  float q = fputil::multiply_add(x, C3, C2_LO);
+  expm1_x.lo = fputil::multiply_add(x2, q, expm1_x_residual);
+
+  float exp_u_hi =
+      fputil::multiply_add(table_entry.hi, expm1_x.hi, table_entry.hi);
+  float exp_u_residual = fputil::multiply_add(table_entry.hi, expm1_x.hi,
+                                              table_entry.hi - exp_u_hi);
+  float exp_u_base = exp_u_residual;
+  float exp_u_corr =
+      fputil::multiply_add(table_entry.lo, expm1_x.hi, table_entry.lo);
+  exp_u_corr = fputil::multiply_add(exp_u_hi, r.lo, exp_u_corr);
+  exp_u_corr = fputil::multiply_add(table_entry.hi, expm1_x.lo, exp_u_corr);
 
   return {{exp_u_corr, exp_u_base}, exp_u_hi};
 }
