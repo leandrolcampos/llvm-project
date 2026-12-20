@@ -20,6 +20,15 @@
 #include "src/__support/macros/attributes.h"
 #include "src/__support/macros/properties/architectures.h"
 
+// Set to zero for early returns and separate normal and subnormal scaling.
+#ifndef LIBC_MATH_EXPF_BRANCHLESS
+#define LIBC_MATH_EXPF_BRANCHLESS 1
+#endif
+
+#if LIBC_MATH_EXPF_BRANCHLESS != 0 && LIBC_MATH_EXPF_BRANCHLESS != 1
+#error "Unsupported control flow for expf"
+#endif
+
 // Logical table size. One selects an implementation without a stored table.
 #ifndef LIBC_MATH_EXPF_TABLE_SIZE
 #define LIBC_MATH_EXPF_TABLE_SIZE 1

@@ -19,6 +19,7 @@
 #include "src/__support/FPUtil/double_double.h"
 #include "src/__support/common.h"
 #include "src/__support/macros/config.h"
+#include "src/__support/macros/optimization.h"
 #include "src/__support/math/expf_float_config.h"
 #include "src/__support/math/expf_float_rounding.h"
 
@@ -44,6 +45,17 @@ using fputil::FloatFloat;
 LIBC_INLINE float scale_result(const EvalResult &exp_u, int k,
                                bool produces_subnormal) {
   using FPBits = fputil::FPBits<float>;
+
+#if !LIBC_MATH_EXPF_BRANCHLESS
+  // For normal results the bias and its residual are zero, so the second
+  // round-to-odd addition is redundant.
+  if (LIBC_LIKELY(!produces_subnormal)) {
+    float exp_u_lo = fadd_ro(exp_u.lo.base, exp_u.lo.corr);
+    uint32_t exponent_adj = static_cast<uint32_t>(k) << FPBits::FRACTION_LEN;
+    float rounded = exp_u.hi + exp_u_lo;
+    return FPBits(FPBits(rounded).uintval() + exponent_adj).get_val();
+  }
+#endif
 
   // Scaling the rounded sum by 2^k is exact for normal results: only the
   // exponent changes. For subnormal results, the fixed spacing 2^-149 is

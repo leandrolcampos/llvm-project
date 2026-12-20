@@ -140,10 +140,21 @@ LIBC_INLINE float expf(float x) {
   // x <= log(2^-150)
   bool produces_zero = x <= ZERO_THRESHOLD;
 
+  constexpr float INF = FPBits::inf().get_val();
+#if LIBC_MATH_EXPF_BRANCHLESS
   // Use a symmetric interval for range reduction to keep the conversion
   // to int defined. Positive inputs above the overflow threshold may still
   // undergo range reduction, but their results are discarded below.
   float x_safe = !(FPBits(x_abs_u).get_val() < -ZERO_THRESHOLD) ? 0.0f : x;
+#else
+  if (LIBC_UNLIKELY(is_tiny))
+    return 1.0f;
+  if (LIBC_UNLIKELY(produces_inf_or_nan))
+    return x + INF; // Quiet signaling NaNs of either sign.
+  if (LIBC_UNLIKELY(produces_zero))
+    return 0.0f;
+  float x_safe = x;
+#endif
 
   // log(2^-150) < x < log(2^-126)
   bool produces_subnormal = x_safe <= FPBounds::LOWER;
@@ -205,15 +216,14 @@ LIBC_INLINE float expf(float x) {
   // Scale e^u by 2^k to obtain e^x.
   float res = expf_internal::scale_result(exp_u, k, produces_subnormal);
 
-  // Special cases
-  constexpr float INF = FPBits::inf().get_val();
-
+#if LIBC_MATH_EXPF_BRANCHLESS
   res = is_tiny ? 1.0f : res;
 
   // Adding infinity also quiets signaling NaNs of either sign.
   res = produces_inf_or_nan ? x + INF : res;
 
   res = produces_zero ? 0.0f : res;
+#endif
 
   return res;
 }
