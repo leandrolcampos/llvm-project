@@ -46,8 +46,8 @@
 #define LIBC_MATH_EXPF_CONSTANT_TABLE_THRESHOLD 0
 #endif
 
-// Allow a single 64-bit load per table entry on NVPTX.
-#if defined(LIBC_TARGET_ARCH_IS_NVPTX)
+// Allow a single 64-bit load per table entry on GPUs.
+#if defined(LIBC_TARGET_ARCH_IS_GPU)
 #define LIBC_MATH_EXPF_TABLE_ALIGN alignas(8)
 #else
 #define LIBC_MATH_EXPF_TABLE_ALIGN

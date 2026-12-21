@@ -3286,11 +3286,47 @@ add_header_library(
 )
 
 add_header_library(
+  expf_double_config
+  HDRS
+    expf_double_config.h
+  DEPENDS
+    libc.src.__support.macros.attributes
+    libc.src.__support.macros.properties.architectures
+)
+
+add_header_library(
+  expf_double_constants
+  HDRS
+    expf_double_constants.h
+  DEPENDS
+    .expf_double_config
+    libc.src.__support.macros.attributes
+    libc.src.__support.macros.config
+)
+
+add_header_library(
+  expf_double_estrin
+  HDRS
+    expf_double_estrin.h
+  DEPENDS
+    .expf_double_config
+    libc.src.__support.FPUtil.multiply_add
+    libc.src.__support.common
+    libc.src.__support.macros.config
+)
+
+add_header_library(
   expf_double_eval
   HDRS
     expf_double_eval.h
   DEPENDS
     .exp_float_constants
+    .expf_double_config
+    .expf_double_constants
+    .expf_double_estrin
+    libc.hdr.stdint_proxy
+    libc.src.__support.CPP.bit
+    libc.src.__support.FPUtil.basic_operations
     libc.src.__support.FPUtil.except_value_utils
     libc.src.__support.FPUtil.fp_bits
     libc.src.__support.FPUtil.multiply_add

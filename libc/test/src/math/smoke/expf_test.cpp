@@ -16,6 +16,7 @@
 #include "hdr/math_macros.h"
 #include "hdr/stdint_proxy.h"
 #include "src/__support/FPUtil/FPBits.h"
+#include "src/__support/macros/properties/cpu_features.h"
 #include "src/__support/math/expf_double_eval.h"
 #include "src/__support/math/expf_float_eval.h"
 #include "src/__support/math/expf_integer_eval.h"
@@ -25,36 +26,31 @@
 
 class ExpfTest : public LIBC_NAMESPACE::testing::FPTest<float> {
 public:
-  void test_special_numbers(float (*func)(float),
-                            bool check_snan_invalid = false,
-                            bool check_errno = true) {
-    if (check_snan_invalid) {
+  void test_special_numbers(float (*func)(float), bool all_rounding,
+                            bool check_snan_invalid, bool check_errno = true) {
+    if (check_snan_invalid)
       EXPECT_FP_EQ_WITH_EXCEPTION(aNaN, func(sNaN), FE_INVALID);
-    } else {
+    else
       EXPECT_FP_EQ(aNaN, func(sNaN));
-    }
+
     if (check_errno)
       EXPECT_MATH_ERRNO(0);
 
-    EXPECT_FP_EQ_ALL_ROUNDING(aNaN, func(aNaN));
-    if (check_errno)
-      EXPECT_MATH_ERRNO(0);
+    auto check = [&](float expected, float x) {
+      if (all_rounding)
+        EXPECT_FP_EQ_ALL_ROUNDING(expected, func(x));
+      else
+        EXPECT_FP_EQ_ROUNDING_NEAREST(expected, func(x));
 
-    EXPECT_FP_EQ_ALL_ROUNDING(inf, func(inf));
-    if (check_errno)
-      EXPECT_MATH_ERRNO(0);
+      if (check_errno)
+        EXPECT_MATH_ERRNO(0);
+    };
 
-    EXPECT_FP_EQ_ALL_ROUNDING(0.0f, func(neg_inf));
-    if (check_errno)
-      EXPECT_MATH_ERRNO(0);
-
-    EXPECT_FP_EQ_ALL_ROUNDING(1.0f, func(0.0f));
-    if (check_errno)
-      EXPECT_MATH_ERRNO(0);
-
-    EXPECT_FP_EQ_ALL_ROUNDING(1.0f, func(-0.0f));
-    if (check_errno)
-      EXPECT_MATH_ERRNO(0);
+    check(aNaN, aNaN);
+    check(inf, inf);
+    check(0.0f, neg_inf);
+    check(1.0f, 0.0f);
+    check(1.0f, -0.0f);
   }
 
   void test_overflow(float (*func)(float),
@@ -65,6 +61,7 @@ public:
         FPBits(0x42cffff8U).get_val(),
         FPBits(0x42d00008U).get_val(),
     };
+
     for (float x : VALUES) {
       if (check_exception_and_errno) {
         EXPECT_FP_EQ_WITH_EXCEPTION(inf, func(x), FE_OVERFLOW);
@@ -102,32 +99,39 @@ public:
 #define LIST_EXPF_FTZ_DAZ_TESTS(suffix, func)
 #endif // LIBC_TEST_FTZ_DAZ
 
-#define LIST_EXPF_TESTS(suffix, func, check_snan_invalid,                      \
+#define LIST_EXPF_TESTS(suffix, func, all_rounding, check_snan_invalid,        \
                         check_exception_and_errno, check_errno)                \
   using LlvmLibcExpfTest##suffix = ExpfTest;                                   \
   TEST_F(LlvmLibcExpfTest##suffix, SpecialNumbers) {                           \
-    test_special_numbers(&func, check_snan_invalid, check_errno);              \
+    test_special_numbers(&func, all_rounding, check_snan_invalid,              \
+                         check_errno);                                         \
   }                                                                            \
   TEST_F(LlvmLibcExpfTest##suffix, Overflow) {                                 \
     test_overflow(&func, check_exception_and_errno);                           \
   }                                                                            \
   LIST_EXPF_FTZ_DAZ_TESTS(suffix, func)
 
-LIST_EXPF_TESTS(Default, LIBC_NAMESPACE::expf, /*check_snan_invalid=*/true,
+LIST_EXPF_TESTS(Default, LIBC_NAMESPACE::expf,
+                /*all_rounding=*/true, /*check_snan_invalid=*/true,
                 /*check_exception_and_errno=*/true, /*check_errno=*/true)
 LIST_EXPF_TESTS(DoubleEval, LIBC_NAMESPACE::math::double_eval::expf,
-                /*check_snan_invalid=*/false,
+                /*all_rounding=*/true, /*check_snan_invalid=*/false,
                 /*check_exception_and_errno=*/true, /*check_errno=*/true)
+#ifdef LIBC_TARGET_CPU_HAS_FMA_DOUBLE
+LIST_EXPF_TESTS(DoubleEvalCrRn, LIBC_NAMESPACE::math::double_eval_cr_rn::expf,
+                /*all_rounding=*/false, /*check_snan_invalid=*/false,
+                /*check_exception_and_errno=*/false, /*check_errno=*/false)
+#endif // LIBC_TARGET_CPU_HAS_FMA_DOUBLE
 LIST_EXPF_TESTS(FloatEval, LIBC_NAMESPACE::math::float_eval::expf,
-                /*check_snan_invalid=*/false,
+                /*all_rounding=*/true, /*check_snan_invalid=*/false,
                 /*check_exception_and_errno=*/true, /*check_errno=*/true)
 #ifdef LIBC_TARGET_CPU_HAS_FMA_FLOAT
 LIST_EXPF_TESTS(FloatEvalCrRn, LIBC_NAMESPACE::math::float_eval_cr_rn::expf,
-                /*check_snan_invalid=*/false,
+                /*all_rounding=*/false, /*check_snan_invalid=*/false,
                 /*check_exception_and_errno=*/false, /*check_errno=*/false)
 #endif // LIBC_TARGET_CPU_HAS_FMA_FLOAT
 LIST_EXPF_TESTS(IntegerEval, LIBC_NAMESPACE::math::integer_eval::expf,
-                /*check_snan_invalid=*/false,
+                /*all_rounding=*/true, /*check_snan_invalid=*/false,
                 /*check_exception_and_errno=*/false, /*check_errno=*/false)
 
 static float expf_static_rounding(float x) {
@@ -136,5 +140,5 @@ static float expf_static_rounding(float x) {
 }
 
 LIST_EXPF_TESTS(StaticRounding, expf_static_rounding,
-                /*check_snan_invalid=*/false,
+                /*all_rounding=*/true, /*check_snan_invalid=*/false,
                 /*check_exception_and_errno=*/false, /*check_errno=*/false)
