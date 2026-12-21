@@ -310,7 +310,10 @@ def main():
                 get_hex(word, with_suffix=not args.no_suffix)
                 for word in words
             )
-            entries.append("    {" + ", ".join(literals) + "},")
+            entry = ", ".join(literals)
+            if args.num_words > 1:
+                entry = "{" + entry + "}"
+            entries.append(f"    {entry},")
     except (TypeError, ValueError) as error:
         parser.error(str(error))
 

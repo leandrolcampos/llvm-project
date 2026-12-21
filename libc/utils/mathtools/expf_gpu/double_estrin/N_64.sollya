@@ -1,0 +1,59 @@
+// Reproduce the degree-4 polynomial for expf_double_estrin.h with N = 64.
+// Run with: sollya libc/utils/mathtools/expf_gpu/double_estrin/N_64.sollya
+
+// Use the same working precision as the other binary64 polynomial scripts.
+prec = 165!;
+
+n = 64;
+f = exp(x);
+
+// Enlarge log(2) / (2 * n) to cover the FP64 range reduction error.
+h = 347 / (1000 * n);
+domain = [-h; h];
+
+// All arguments to ulp64 are normal, nonzero binary64 values.
+ulp64 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 52);
+};
+
+// Start from the nearest binary64 Taylor coefficients.
+c1 = 1;
+c2 = round(1/2, D, RN);
+c3 = round(1/6, D, RN);
+c4 = round(1/24, D, RN);
+
+// For inputs near binary32 rounding midpoints, undo the power-of-two
+// scaling and the final FMA rounding to obtain linear constraints on Q.
+// Use the rounded product of the table entry and the reduced argument.
+// Fit corrections to the Taylor coefficients by linear programming,
+// minimizing the maximum absolute error on a 513-point grid for several
+// rounding margins. Round the coefficients to binary64 and verify the
+// Estrin evaluation on all binary32 inputs. Apply the selected ULP offsets.
+// Both c1 and c2 move below a power of two. Use the spacing below it.
+c1 = c1 - 10331 * ulp64(c1/2);
+c2 = c2 - 5047959 * ulp64(c2/2);
+c3 = c3 + 9065991163 * ulp64(c3);
+c4 = c4 + 1769916880287 * ulp64(c4);
+
+// Reconstruct the real polynomial using the Estrin grouping.
+q0 = c1 + x * c2;
+q1 = c3 + x * c4;
+q = q0 + x^2 * q1;
+p64 = 1 + x * q;
+
+display = hexadecimal!;
+print("C1 =", c1);
+print("C2 =", c2);
+print("C3 =", c3);
+print("C4 =", c4);
+print("Polynomial =", canonical(p64));
+
+display = decimal!;
+
+// Bound the error of the real polynomial before FP64 evaluation.
+print("Absolute error (certified enclosure) =",
+      supnorm(p64, f, domain, absolute, 0x1p-20));
+print("Relative error (certified enclosure) =",
+      supnorm(p64, f, domain, relative, 0x1p-20));
+
+quit;

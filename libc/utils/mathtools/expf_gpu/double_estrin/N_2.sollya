@@ -1,0 +1,57 @@
+// Generate the degree-8 polynomial for expf_double_estrin.h with N = 2.
+// Run with: sollya libc/utils/mathtools/expf_gpu/double_estrin/N_2.sollya
+
+// Keep the working precision used to select the binary64 coefficients.
+prec = 165!;
+
+n = 2;
+f = exp(x);
+
+// Enlarge log(2) / (2 * n) to cover the FP64 range reduction error.
+h = 347 / (1000 * n);
+domain = [-h; h];
+
+// Fit exp(x) in absolute error with the constant term fixed at 1.
+fixed_part = 1;
+p = fpminimax(f, [|1, 2, 3, 4, 5, 6, 7, 8|], [|D...|],
+              domain, absolute, floating, fixed_part);
+
+c1 = coeff(p, 1);
+c2 = coeff(p, 2);
+c3 = coeff(p, 3);
+c4 = coeff(p, 4);
+c5 = coeff(p, 5);
+c6 = coeff(p, 6);
+c7 = coeff(p, 7);
+c8 = coeff(p, 8);
+
+// Reconstruct the real polynomial using the Estrin grouping.
+q0 = c1 + x * c2;
+q1 = c3 + x * c4;
+q2 = c5 + x * c6;
+q3 = c7 + x * c8;
+t0 = q0 + x^2 * q1;
+t1 = q2 + x^2 * q3;
+q = t0 + x^4 * t1;
+p64 = 1 + x * q;
+
+display = hexadecimal!;
+print("C1 =", c1);
+print("C2 =", c2);
+print("C3 =", c3);
+print("C4 =", c4);
+print("C5 =", c5);
+print("C6 =", c6);
+print("C7 =", c7);
+print("C8 =", c8);
+print("Polynomial =", canonical(p64));
+
+display = decimal!;
+
+// Bound the error of the real polynomial before FP64 evaluation.
+print("Absolute error (certified enclosure) =",
+      supnorm(p64, f, domain, absolute, 0x1p-20));
+print("Relative error (certified enclosure) =",
+      supnorm(p64, f, domain, relative, 0x1p-20));
+
+quit;
