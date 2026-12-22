@@ -15,6 +15,7 @@
 #define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_EVAL_H
 
 #include "src/__support/CPP/bit.h"
+#include "src/__support/FPUtil/BasicOperations.h"
 #include "src/__support/FPUtil/FPBits.h"
 #include "src/__support/FPUtil/double_double.h"
 #include "src/__support/FPUtil/except_value_utils.h"
@@ -117,16 +118,20 @@ namespace float_eval_cr_rn {
 
 // Designed for GPU performance. Correctly rounded only in round-to-nearest,
 // ties-to-even mode. Requires single-precision FMA. Does not support errno
-// or floating-point exception reporting. Validated with -fno-fast-math
-// and -ffp-contract=off on NVPTX and AMDGPU.
+// or floating-point exception reporting.
 LIBC_INLINE float expf(float x) {
   using FPBits = fputil::FPBits<float>;
   using FPBounds = math::check::exp_internal::Bounds<float>;
 
-  FPBits x_bits(x);
-
-  uint32_t x_u = x_bits.uintval();
-  uint32_t x_abs_u = x_u & 0x7fff'ffffU;
+#if defined(LIBC_TARGET_ARCH_IS_NVPTX)
+  // Use inline PTX for compatibility with NVVM compilers that cannot lower
+  // llvm.fabs.f32. Clang emits this intrinsic for fputil::abs.
+  float x_abs;
+  asm("abs.f32 %0, %1;" : "=f"(x_abs) : "f"(x));
+#else
+  float x_abs = fputil::abs(x);
+#endif
+  uint32_t x_abs_u = FPBits(x_abs).uintval();
 
   // Largest binary32 input for which exp(x) rounds to zero in RN.
   constexpr float ZERO_THRESHOLD = -0x1.9fe36ap+6f;
@@ -179,7 +184,14 @@ LIBC_INLINE float expf(float x) {
       LOG_2_LO_HI / N,
   };
 
+#if defined(LIBC_TARGET_ARCH_IS_NVPTX)
+  // Use inline PTX for compatibility with NVVM compilers that cannot lower
+  // llvm.rint.f32. Clang emits it for the nearest-integer helper.
+  float n;
+  asm("cvt.rni.f32.f32 %0, %1;" : "=f"(n) : "f"(x_safe * LOG2_E_N));
+#else
   float n = fputil::nearest_integer(x_safe * LOG2_E_N);
+#endif
   int k = static_cast<int>(n);
 
 #ifndef LIBC_MATH_EXPF_USES_NO_TABLE

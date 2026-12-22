@@ -3452,6 +3452,7 @@ add_header_library(
     .expf_float_constants
     .expf_float_utils
     libc.src.__support.CPP.bit
+    libc.src.__support.FPUtil.basic_operations
     libc.src.__support.FPUtil.double_double
     libc.src.__support.FPUtil.except_value_utils
     libc.src.__support.FPUtil.fp_bits

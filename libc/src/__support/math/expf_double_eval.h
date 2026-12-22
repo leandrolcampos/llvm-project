@@ -117,9 +117,8 @@ LIBC_INLINE float expf(float x) {
 namespace double_eval_cr_rn {
 
 // Designed for GPU performance. Correctly rounded only in round-to-nearest,
-// ties-to-even mode with gradual underflow. Uses double-precision FMA.
-// Does not support errno or floating-point exception reporting.
-// Validated with -fno-fast-math and -ffp-contract=off on NVPTX and AMDGPU.
+// ties-to-even mode. Requires double-precision FMA. Does not support errno
+// or floating-point exception reporting.
 LIBC_INLINE float expf(float x) {
   using FPBits = fputil::FPBits<float>;
   using FPBounds = math::check::exp_internal::Bounds<float>;
@@ -138,7 +137,15 @@ LIBC_INLINE float expf(float x) {
   // Use a symmetric interval to bound the reduction index. Positive inputs
   // above the overflow threshold may still undergo range reduction, but
   // their results are discarded below.
-  double x_safe = fputil::abs(x) < -ZERO_THRESHOLD ? x : 0.0f;
+#if defined(LIBC_TARGET_ARCH_IS_NVPTX)
+  // Use inline PTX for compatibility with NVVM compilers that cannot lower
+  // llvm.fabs.f32. Clang emits this intrinsic for fputil::abs.
+  float x_abs;
+  asm("abs.f32 %0, %1;" : "=f"(x_abs) : "f"(x));
+#else
+  float x_abs = fputil::abs(x);
+#endif
+  double x_safe = x_abs < -ZERO_THRESHOLD ? x : 0.0f;
 
   // Range reduction:
   //   n = round(N * x * log2(e))

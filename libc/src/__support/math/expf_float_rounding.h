@@ -43,21 +43,26 @@ struct EvalResult {
 LIBC_INLINE float fadd_ro(float a, float b) {
   using FPBits = fputil::FPBits<float>;
 
-#if defined(LIBC_TARGET_ARCH_IS_NVPTX) && __has_builtin(__nvvm_add_rm_f) &&    \
-    __has_builtin(__nvvm_add_rp_f)
+#if defined(LIBC_TARGET_ARCH_IS_NVPTX)
+  // Use inline PTX for compatibility with NVVM compilers that cannot lower
+  // llvm.nvvm.fadd.f32 with an explicit rounding-mode operand. Clang emits
+  // this form for the directed-add builtins.
+  float lower;
+  float upper;
+  asm("add.rm.f32 %0, %1, %2;" : "=f"(lower) : "f"(a), "f"(b));
+  asm("add.rp.f32 %0, %1, %2;" : "=f"(upper) : "f"(a), "f"(b));
+
   // For an inexact sum the directed results are consecutive, so exactly
   // one has its low bit set.
-  float lower = __nvvm_add_rm_f(a, b);
-  float upper = __nvvm_add_rp_f(a, b);
   return (FPBits(lower).uintval() & 1U) ? lower : upper;
 #else
   // FastTwoSum recovers the exact error in round-to-nearest, ties-to-even.
   // Compute the sum independently of the magnitude comparison and subtract
   // the larger operand first when recovering the error.
-  bool swap = fputil::abs(a) < fputil::abs(b);
+  bool should_swap = fputil::abs(a) < fputil::abs(b);
   float sum = a + b;
-  float small = swap ? a : b;
-  float large = swap ? b : a;
+  float small = should_swap ? a : b;
+  float large = should_swap ? b : a;
   float error = small - (sum - large);
 
   // Opposite signs mean the rounded magnitude is too large. For an even
