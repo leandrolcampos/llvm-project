@@ -49,11 +49,13 @@ using fputil::FloatFloat;
 // exp_eval FP32 arithmetic operation count: 36.
 // Maximum FP32 arithmetic dependency depth: 12.
 // Estimated register count: 25 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 82.
+// In-place kernel footprint (M): 1536 code bytes + 0 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 208.437 Gcall/s.
-// Latency: 60.706 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 208.121 Gcall/s.
+// Latency: 60.790 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r) {
   constexpr float C3 = 0x1.555556p-3f;
@@ -145,11 +147,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r) {
 // exp_eval FP32 arithmetic operation count: 30.
 // Maximum FP32 arithmetic dependency depth: 10.
 // Estimated register count: 23 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 79.
+// In-place kernel footprint (M): 1408 code bytes + 24 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 210.001 Gcall/s.
-// Latency: 72.523 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 209.719 Gcall/s.
+// Latency: 72.622 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -237,11 +241,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 26.
 // Maximum FP32 arithmetic dependency depth: 8.
 // Estimated register count: 22 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 76.
+// In-place kernel footprint (M): 1408 code bytes + 40 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 218.682 Gcall/s.
-// Latency: 70.327 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 218.468 Gcall/s.
+// Latency: 70.400 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -317,11 +323,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 20.
 // Maximum FP32 arithmetic dependency depth: 9.
 // Estimated register count: 24 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 70.
+// In-place kernel footprint (M): 1280 code bytes + 72 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 237.155 Gcall/s.
-// Latency: 68.078 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 236.848 Gcall/s.
+// Latency: 68.174 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -391,11 +399,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 20.
 // Maximum FP32 arithmetic dependency depth: 9.
 // Estimated register count: 24 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 70.
+// In-place kernel footprint (M): 1280 code bytes + 136 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 236.756 Gcall/s.
-// Latency: 68.078 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 236.969 Gcall/s.
+// Latency: 68.161 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -465,11 +475,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 19.
 // Maximum FP32 arithmetic dependency depth: 8.
 // Estimated register count: 23 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 68.
+// In-place kernel footprint (M): 1280 code bytes + 264 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 238.278 Gcall/s.
-// Latency: 66.342 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 238.044 Gcall/s.
+// Latency: 66.421 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -534,11 +546,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 14.
 // Maximum FP32 arithmetic dependency depth: 7.
 // Estimated register count: 21 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 62.
+// In-place kernel footprint (M): 1152 code bytes + 520 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 263.022 Gcall/s.
-// Latency: 62.555 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 263.610 Gcall/s.
+// Latency: 62.636 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -599,11 +613,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 14.
 // Maximum FP32 arithmetic dependency depth: 6.
 // Estimated register count: 20 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 61.
+// In-place kernel footprint (M): 1152 code bytes + 1032 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 262.035 Gcall/s.
-// Latency: 62.553 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 261.552 Gcall/s.
+// Latency: 62.636 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -663,11 +679,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 16.
 // Maximum FP32 arithmetic dependency depth: 7.
 // Estimated register count: 20 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 65.
+// In-place kernel footprint (M): 1280 code bytes + 2056 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 251.577 Gcall/s.
-// Latency: 65.974 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 251.458 Gcall/s.
+// Latency: 66.054 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -727,11 +745,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 13.
 // Maximum FP32 arithmetic dependency depth: 6.
 // Estimated register count: 20 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 61.
+// In-place kernel footprint (M): 1152 code bytes + 4104 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 268.137 Gcall/s.
-// Latency: 63.071 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 268.144 Gcall/s.
+// Latency: 63.108 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
@@ -780,11 +800,13 @@ LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
 // exp_eval FP32 arithmetic operation count: 13.
 // Maximum FP32 arithmetic dependency depth: 6.
 // Estimated register count: 20 per thread for an in-place expf kernel
-// (sm_120, ptxas 13.4).
+// (sm_120, ptxas 13.4.92).
+// In-place kernel static SASS instruction count (I): 61.
+// In-place kernel footprint (M): 1152 code bytes + 8200 data bytes.
 //
-// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-19).
-// Throughput: 263.290 Gcall/s.
-// Latency: 65.166 ns/call.
+// RTX 5070, CUDA, inputs in [-10, 10], calibrated unrolling (2026-12-21).
+// Throughput: 263.242 Gcall/s.
+// Latency: 65.309 ns/call.
 // Both are medians over 12 blocks across two sessions.
 LIBC_INLINE EvalResult exp_eval(const FloatFloat &r,
                                 const FloatFloat &table_entry) {
