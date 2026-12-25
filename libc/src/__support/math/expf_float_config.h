@@ -9,9 +9,6 @@
 /// \file
 /// Configuration for float-only implementations of expf.
 ///
-/// This file is temporary. It is used to explore different configurations for
-/// float_eval_cr_rn::expf.
-///
 //===----------------------------------------------------------------------===//
 
 #ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_CONFIG_H
@@ -80,6 +77,16 @@
 #define LIBC_MATH_EXPF_USES_ESTRIN_SCHEME
 #else
 #error "Unsupported polynomial evaluation scheme for expf"
+#endif
+
+// Set to one to use the CORE-MATH implementation of float_eval_cr_rn::expf.
+#ifndef LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
+#define LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH 0
+#endif
+
+#if LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH != 0 &&                                 \
+    LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH != 1
+#error "Unsupported value for LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH"
 #endif
 
 #endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_CONFIG_H

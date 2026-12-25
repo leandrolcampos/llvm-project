@@ -3286,6 +3286,53 @@ add_header_library(
 )
 
 add_header_library(
+  expf_core_math_double_config
+  HDRS
+    expf_core_math_double_config.h
+  DEPENDS
+    libc.src.__support.macros.optimization
+    libc.src.__support.macros.properties.architectures
+)
+
+add_header_library(
+  expf_core_math_double_eval
+  HDRS
+    expf_core_math_double_eval.h
+  DEPENDS
+    .expf_core_math_double_config
+    libc.hdr.errno_macros
+    libc.hdr.stdint_proxy
+    libc.src.__support.CPP.bit
+    libc.src.__support.FPUtil.fenv_impl
+    libc.src.__support.macros.attributes
+    libc.src.__support.macros.config
+)
+
+add_header_library(
+  expf_core_math_float_config
+  HDRS
+    expf_core_math_float_config.h
+  DEPENDS
+    libc.src.__support.macros.attributes
+    libc.src.__support.macros.properties.architectures
+)
+
+add_header_library(
+  expf_core_math_float_eval
+  HDRS
+    expf_core_math_float_eval.h
+  DEPENDS
+    .expf_core_math_float_config
+    libc.hdr.fenv_macros
+    libc.hdr.stdint_proxy
+    libc.src.__support.CPP.bit
+    libc.src.__support.FPUtil.fenv_impl
+    libc.src.__support.macros.attributes
+    libc.src.__support.macros.config
+    libc.src.__support.macros.properties.architectures
+)
+
+add_header_library(
   expf_double_config
   HDRS
     expf_double_config.h
@@ -3321,6 +3368,7 @@ add_header_library(
     expf_double_eval.h
   DEPENDS
     .exp_float_constants
+    .expf_core_math_double_eval
     .expf_double_config
     .expf_double_constants
     .expf_double_estrin
@@ -3448,6 +3496,7 @@ add_header_library(
     expf_float_eval.h
   DEPENDS
     .exp2f_float_utils
+    .expf_core_math_float_eval
     .expf_float_config
     .expf_float_constants
     .expf_float_utils

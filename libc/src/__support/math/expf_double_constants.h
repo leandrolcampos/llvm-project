@@ -9,9 +9,6 @@
 /// \file
 /// Constants for double-precision implementations of expf.
 ///
-/// This file is temporary. It is used to explore different configurations for
-/// double_eval_cr_rn::expf.
-///
 //===----------------------------------------------------------------------===//
 
 #ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_CONSTANTS_H

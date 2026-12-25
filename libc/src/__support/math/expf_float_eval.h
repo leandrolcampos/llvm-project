@@ -31,6 +31,10 @@
 #include "src/__support/math/expf_float_constants.h"
 #include "src/__support/math/expf_float_utils.h"
 
+#if LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
+#include "src/__support/math/expf_core_math_float_eval.h"
+#endif
+
 namespace LIBC_NAMESPACE_DECL {
 namespace math {
 namespace float_eval {
@@ -115,6 +119,10 @@ LIBC_INLINE float expf(float x) {
 } // namespace float_eval
 
 namespace float_eval_cr_rn {
+
+#if LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
+using core_math::float_eval_cr_rn::expf;
+#else
 
 // Designed for GPU performance. Correctly rounded only in round-to-nearest,
 // ties-to-even mode. Requires single-precision FMA. Does not support errno
@@ -239,6 +247,8 @@ LIBC_INLINE float expf(float x) {
 
   return res;
 }
+
+#endif // LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
 
 } // namespace float_eval_cr_rn
 } // namespace math

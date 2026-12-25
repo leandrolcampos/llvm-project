@@ -31,9 +31,17 @@
 #include "src/__support/math/expf_double_constants.h"
 #include "src/__support/math/expf_double_estrin.h"
 
+#if LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH
+#include "src/__support/math/expf_core_math_double_eval.h"
+#endif
+
 namespace LIBC_NAMESPACE_DECL {
 namespace math {
 namespace double_eval {
+
+#if LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH
+using core_math::double_eval::expf;
+#else
 
 LIBC_INLINE float expf(float x) {
   using FPBits = fputil::FPBits<float>;
@@ -111,6 +119,8 @@ LIBC_INLINE float expf(float x) {
                        0x1.555566668e5e7p-3, 0x1.55555555ef243p-5);
   return static_cast<float>(exp_hi * exp_mid * exp_lo);
 }
+
+#endif // LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH
 
 } // namespace double_eval
 

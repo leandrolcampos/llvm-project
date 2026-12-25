@@ -9,9 +9,6 @@
 /// \file
 /// Configuration for double-precision implementations of expf.
 ///
-/// This file is temporary. It is used to explore different configurations for
-/// double_eval_cr_rn::expf.
-///
 //===----------------------------------------------------------------------===//
 
 #ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_CONFIG_H
@@ -61,6 +58,16 @@
 #if LIBC_MATH_EXPF_DOUBLE_POLY_EVAL_SCHEME !=                                  \
     LIBC_MATH_EXPF_DOUBLE_ESTRIN_SCHEME
 #error "Unsupported polynomial evaluation scheme for double-precision expf"
+#endif
+
+// Set to one to use the CORE-MATH implementation of double_eval::expf.
+#ifndef LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH
+#define LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH 0
+#endif
+
+#if LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH != 0 &&                                \
+    LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH != 1
+#error "Unsupported value for LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH"
 #endif
 
 #endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_CONFIG_H
