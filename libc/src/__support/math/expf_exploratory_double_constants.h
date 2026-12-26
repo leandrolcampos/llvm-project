@@ -7,12 +7,12 @@
 //===----------------------------------------------------------------------===//
 ///
 /// \file
-/// Constants for double-precision implementations of expf.
+/// Constants for the exploratory double-precision implementation of expf.
 ///
 //===----------------------------------------------------------------------===//
 
-#ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_CONSTANTS_H
-#define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_CONSTANTS_H
+#ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_DOUBLE_CONSTANTS_H
+#define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_DOUBLE_CONSTANTS_H
 
 #include "src/__support/macros/attributes.h"
 #include "src/__support/macros/config.h"
@@ -20,6 +20,7 @@
 
 namespace LIBC_NAMESPACE_DECL {
 namespace math {
+namespace exploratory {
 namespace double_eval_cr_rn {
 namespace expf_internal {
 
@@ -2140,7 +2141,8 @@ LIBC_MATH_EXPF_DOUBLE_TABLE_DECL constexpr double EXPF_TABLE[1024] = {
 
 } // namespace expf_internal
 } // namespace double_eval_cr_rn
+} // namespace exploratory
 } // namespace math
 } // namespace LIBC_NAMESPACE_DECL
 
-#endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_CONSTANTS_H
+#endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_DOUBLE_CONSTANTS_H

@@ -1,4 +1,5 @@
-// Generate the degree-7 polynomial for expf_float_estrin.h with N = 4.
+// Generate the degree-7 polynomial for expf_exploratory_float_estrin.h
+// with N = 4.
 // Run with: sollya libc/utils/mathtools/expf_gpu/estrin/N_4.sollya
 
 prec = 256!;

@@ -1,4 +1,5 @@
-// Generate the degree-4 polynomial for expf_double_estrin.h with N = 128.
+// Generate the degree-4 polynomial for expf_exploratory_double_estrin.h
+// with N = 128.
 // Run with: sollya libc/utils/mathtools/expf_gpu/double_estrin/N_128.sollya
 
 // Keep the working precision used to select the binary64 coefficients.

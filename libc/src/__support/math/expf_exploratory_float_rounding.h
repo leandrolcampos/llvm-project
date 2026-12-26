@@ -7,12 +7,13 @@
 //===----------------------------------------------------------------------===//
 ///
 /// \file
-/// Addition with rounding to odd for float-only implementations of expf.
+/// Addition with rounding to odd for the exploratory float-only implementation
+/// of expf.
 ///
 //===----------------------------------------------------------------------===//
 
-#ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_ROUNDING_H
-#define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_ROUNDING_H
+#ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_FLOAT_ROUNDING_H
+#define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_FLOAT_ROUNDING_H
 
 #include "hdr/stdint_proxy.h"
 #include "src/__support/FPUtil/BasicOperations.h"
@@ -23,6 +24,7 @@
 
 namespace LIBC_NAMESPACE_DECL {
 namespace math {
+namespace exploratory {
 namespace float_eval_cr_rn {
 namespace expf_internal {
 
@@ -79,7 +81,8 @@ LIBC_INLINE float fadd_ro(float a, float b) {
 
 } // namespace expf_internal
 } // namespace float_eval_cr_rn
+} // namespace exploratory
 } // namespace math
 } // namespace LIBC_NAMESPACE_DECL
 
-#endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_ROUNDING_H
+#endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_FLOAT_ROUNDING_H

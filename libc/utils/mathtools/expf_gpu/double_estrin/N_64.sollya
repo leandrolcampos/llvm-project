@@ -1,4 +1,5 @@
-// Reproduce the degree-4 polynomial for expf_double_estrin.h with N = 64.
+// Reproduce the degree-4 polynomial for expf_exploratory_double_estrin.h
+// with N = 64.
 // Run with: sollya libc/utils/mathtools/expf_gpu/double_estrin/N_64.sollya
 
 // Use the same working precision as the other binary64 polynomial scripts.

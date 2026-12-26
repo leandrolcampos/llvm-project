@@ -79,6 +79,16 @@
 #error "Unsupported polynomial evaluation scheme for expf"
 #endif
 
+// Set to one to use the exploratory implementation of float_eval_cr_rn::expf.
+#ifndef LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY
+#define LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY 0
+#endif
+
+#if LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY != 0 &&                               \
+    LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY != 1
+#error "Unsupported value for LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY"
+#endif
+
 // Set to one to use the CORE-MATH implementation of float_eval_cr_rn::expf.
 #ifndef LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
 #define LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH 0
@@ -87,6 +97,10 @@
 #if LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH != 0 &&                                 \
     LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH != 1
 #error "Unsupported value for LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH"
+#endif
+
+#if LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY && LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
+#error "Cannot select both exploratory and CORE-MATH float-only expf"
 #endif
 
 #endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_FLOAT_CONFIG_H

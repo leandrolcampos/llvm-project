@@ -7,12 +7,13 @@
 //===----------------------------------------------------------------------===//
 ///
 /// \file
-/// Estrin evaluation for double-precision implementations of expf.
+/// Estrin evaluation for the exploratory double-precision implementation of
+/// expf.
 ///
 //===----------------------------------------------------------------------===//
 
-#ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_ESTRIN_H
-#define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_ESTRIN_H
+#ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_DOUBLE_ESTRIN_H
+#define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_DOUBLE_ESTRIN_H
 
 #include "src/__support/FPUtil/multiply_add.h"
 #include "src/__support/common.h"
@@ -21,6 +22,7 @@
 
 namespace LIBC_NAMESPACE_DECL {
 namespace math {
+namespace exploratory {
 namespace double_eval_cr_rn {
 namespace expf_internal {
 
@@ -559,7 +561,8 @@ LIBC_INLINE double exp_eval(double r, double table_entry) {
 
 } // namespace expf_internal
 } // namespace double_eval_cr_rn
+} // namespace exploratory
 } // namespace math
 } // namespace LIBC_NAMESPACE_DECL
 
-#endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_ESTRIN_H
+#endif // LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_EXPLORATORY_DOUBLE_ESTRIN_H

@@ -1,4 +1,5 @@
-// Generate the degree-6 polynomial for expf_float_horner_2.h with N = 8.
+// Generate the degree-6 polynomial for expf_exploratory_float_horner_2.h
+// with N = 8.
 // Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_8.sollya
 
 prec = 256!;

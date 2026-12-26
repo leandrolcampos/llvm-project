@@ -1,4 +1,5 @@
-// Generate the degree-8 polynomial for expf_float_estrin_tail.h with N = 2.
+// Generate the degree-8 polynomial for expf_exploratory_float_estrin_tail.h
+// with N = 2.
 // Run with: sollya libc/utils/mathtools/expf_gpu/estrin_tail/N_2.sollya
 
 prec = 256!;

@@ -1,4 +1,5 @@
-// Generate the degree-6 polynomial for expf_double_estrin.h with N = 16.
+// Generate the degree-6 polynomial for expf_exploratory_double_estrin.h
+// with N = 16.
 // Run with: sollya libc/utils/mathtools/expf_gpu/double_estrin/N_16.sollya
 
 // Keep the working precision used to select the binary64 coefficients.
