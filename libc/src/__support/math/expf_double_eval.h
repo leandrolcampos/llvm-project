@@ -7,13 +7,14 @@
 //===----------------------------------------------------------------------===//
 ///
 /// \file
-/// Double-precision implementation of expf.
+/// Double-precision implementations of expf.
 ///
 //===----------------------------------------------------------------------===//
 
 #ifndef LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_EVAL_H
 #define LLVM_LIBC_SRC___SUPPORT_MATH_EXPF_DOUBLE_EVAL_H
 
+#include "hdr/stdint_proxy.h"
 #include "src/__support/FPUtil/FPBits.h"
 #include "src/__support/FPUtil/PolyEval.h"
 #include "src/__support/FPUtil/except_value_utils.h"
@@ -24,10 +25,20 @@
 #include "src/__support/macros/optimization.h"
 #include "src/__support/math/check/exp_exceptions.h"
 #include "src/__support/math/exp_float_constants.h" // Lookup tables EXP_M1 and EXP_M2.
+#include "src/__support/math/expf_double_config.h"
+#include "src/__support/math/expf_exploratory_double_eval.h"
+
+#if LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH
+#include "src/__support/math/expf_core_math_double_eval.h"
+#endif
 
 namespace LIBC_NAMESPACE_DECL {
 namespace math {
 namespace double_eval {
+
+#if LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH
+using core_math::double_eval::expf;
+#else
 
 LIBC_INLINE float expf(float x) {
   using FPBits = fputil::FPBits<float>;
@@ -106,7 +117,15 @@ LIBC_INLINE float expf(float x) {
   return static_cast<float>(exp_hi * exp_mid * exp_lo);
 }
 
+#endif // LIBC_MATH_EXPF_DOUBLE_USE_CORE_MATH
+
 } // namespace double_eval
+
+namespace double_eval_cr_rn {
+
+using exploratory::double_eval_cr_rn::expf;
+
+} // namespace double_eval_cr_rn
 } // namespace math
 } // namespace LIBC_NAMESPACE_DECL
 

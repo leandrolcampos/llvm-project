@@ -22,11 +22,13 @@
 #ifndef LIBC_MATH_EXPF_IMPL
 #if defined(LIBC_TARGET_ARCH_IS_GPU) &&                                        \
     !defined(LIBC_MATH_HAS_SKIP_ACCURATE_PASS) &&                              \
-    (defined(LIBC_MATH_HAS_SMALL_TABLES) ||                                    \
-     defined(LIBC_MATH_HAS_INTERMEDIATE_COMP_IN_FLOAT)) &&                     \
     defined(LIBC_MATH_HAS_ASSUME_ROUND_NEAREST_ONLY) &&                        \
     defined(LIBC_MATH_HAS_NO_EXCEPT) && defined(LIBC_MATH_HAS_NO_ERRNO)
+#ifdef LIBC_MATH_HAS_INTERMEDIATE_COMP_IN_FLOAT
 #define LIBC_MATH_EXPF_IMPL float_eval_cr_rn
+#else
+#define LIBC_MATH_EXPF_IMPL double_eval_cr_rn
+#endif
 #elif defined(LIBC_TARGET_CPU_HAS_FPU_FLOAT) &&                                \
     defined(LIBC_MATH_HAS_SKIP_ACCURATE_PASS) &&                               \
     (defined(LIBC_MATH_HAS_SMALL_TABLES) ||                                    \
@@ -46,7 +48,8 @@
 #include "src/__support/math/expf_float_eval.h"
 #elif LIBC_MATH_IMPL_IS(LIBC_MATH_EXPF_IMPL, integer_eval)
 #include "src/__support/math/expf_integer_eval.h"
-#elif LIBC_MATH_IMPL_IS(LIBC_MATH_EXPF_IMPL, double_eval)
+#elif LIBC_MATH_IMPL_IS(LIBC_MATH_EXPF_IMPL, double_eval) ||                   \
+    LIBC_MATH_IMPL_IS(LIBC_MATH_EXPF_IMPL, double_eval_cr_rn)
 #include "src/__support/math/expf_double_eval.h"
 #else
 #error "Unsupported LIBC_MATH_EXPF_IMPL"

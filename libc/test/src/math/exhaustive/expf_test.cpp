@@ -6,6 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "src/__support/macros/properties/cpu_features.h"
 #include "src/__support/math/expf_double_eval.h"
 #include "src/__support/math/expf_float_eval.h"
 #include "src/__support/math/expf_integer_eval.h"
@@ -35,6 +36,28 @@ TEST_F(LlvmLibcExpfExhaustiveTest, PositiveRange) {
 TEST_F(LlvmLibcExpfExhaustiveTest, NegativeRange) {
   test_full_range_all_roundings(NEG_START, NEG_STOP);
 }
+
+#ifdef LIBC_TARGET_CPU_HAS_FMA_DOUBLE
+// Double-eval implementation correctly rounded only in round-to-nearest,
+// ties-to-even mode: tested against the double-eval version in that mode
+// with a 0 ULP bound.
+static float expf_double_eval_cr_rn(float x) {
+  return LIBC_NAMESPACE::math::double_eval_cr_rn::expf(x);
+}
+
+using LlvmLibcExpfDoubleCrRnExhaustiveTest =
+    LlvmLibcUnaryOpAgainstBaselineExhaustiveMathTest<
+        float, LIBC_NAMESPACE::math::double_eval::expf, expf_double_eval_cr_rn,
+        0>;
+
+TEST_F(LlvmLibcExpfDoubleCrRnExhaustiveTest, PositiveRange) {
+  test_full_range(mpfr::RoundingMode::Nearest, POS_START, POS_STOP);
+}
+
+TEST_F(LlvmLibcExpfDoubleCrRnExhaustiveTest, NegativeRange) {
+  test_full_range(mpfr::RoundingMode::Nearest, NEG_START, NEG_STOP);
+}
+#endif // LIBC_TARGET_CPU_HAS_FMA_DOUBLE
 
 // Float-eval implementation: tested against the correctly rounded double
 // precision version for round-to-nearest with 1 ULP bound.

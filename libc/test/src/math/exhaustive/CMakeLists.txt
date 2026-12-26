@@ -225,6 +225,7 @@ add_fp_unittest(
     .exhaustive_test
     .exhaustive_test_static_rounding
     libc.src.math.expf
+    libc.src.__support.macros.properties.cpu_features
     libc.src.__support.math.expf_double_eval
     libc.src.__support.math.expf_float_eval
     libc.src.__support.math.expf_integer_eval

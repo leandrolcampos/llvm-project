@@ -25,7 +25,15 @@
 #include "src/__support/macros/properties/cpu_features.h"
 #include "src/__support/math/check/exp_exceptions.h"
 #include "src/__support/math/exp2f_float_utils.h"
+#include "src/__support/math/expf_float_config.h"
+
+#if LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY
+#include "src/__support/math/expf_exploratory_float_eval.h"
+#elif LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
+#include "src/__support/math/expf_core_math_float_eval.h"
+#else
 #include "src/__support/math/expf_float_utils.h"
+#endif
 
 namespace LIBC_NAMESPACE_DECL {
 namespace math {
@@ -112,6 +120,12 @@ LIBC_INLINE float expf(float x) {
 
 namespace float_eval_cr_rn {
 
+#if LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY
+using exploratory::float_eval_cr_rn::expf;
+#elif LIBC_MATH_EXPF_FLOAT_USE_CORE_MATH
+using core_math::float_eval_cr_rn::expf;
+#else
+
 // Designed for GPU performance. Correctly rounded only in round-to-nearest,
 // ties-to-even mode. Requires single-precision FMA. Does not support errno
 // or floating-point exception reporting.
@@ -182,6 +196,8 @@ LIBC_INLINE float expf(float x) {
 
   return res;
 }
+
+#endif // LIBC_MATH_EXPF_FLOAT_USE_EXPLORATORY
 
 } // namespace float_eval_cr_rn
 } // namespace math

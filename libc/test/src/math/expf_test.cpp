@@ -18,6 +18,7 @@
 #include "src/__support/FPUtil/FPBits.h"
 #include "src/__support/libc_errno.h"
 #include "src/__support/macros/optimization.h"
+#include "src/__support/macros/properties/cpu_features.h"
 #include "src/__support/math/expf_double_eval.h"
 #include "src/__support/math/expf_float_eval.h"
 #include "src/__support/math/expf_integer_eval.h"
@@ -66,6 +67,7 @@ public:
         FPBits(0x42cffff8U).get_val(),
         FPBits(0x42d00008U).get_val(),
     };
+
     for (float x : VALUES) {
       if (check_exception_and_errno) {
         EXPECT_FP_EQ_WITH_EXCEPTION(inf, func(x), FE_OVERFLOW);
@@ -99,9 +101,9 @@ public:
       } else {
         EXPECT_MPFR_MATCH(mpfr::Operation::Exp, x, func(x), ulp_tolerance);
       }
-      if (check_exception_and_errno) {
+
+      if (check_exception_and_errno)
         EXPECT_MATH_ERRNO(ERANGE);
-      }
     }
   }
 
@@ -119,9 +121,9 @@ public:
       } else {
         ASSERT_MPFR_MATCH(mpfr::Operation::Exp, x, func(x), ulp_tolerance);
       }
-      if (check_errno) {
+
+      if (check_errno)
         EXPECT_MATH_ERRNO(0);
-      }
     }
   }
 
@@ -129,6 +131,7 @@ public:
                      bool all_rounding = true, bool check_errno = true) {
     constexpr uint32_t COUNT = 1'231;
     constexpr uint32_t STEP = UINT32_MAX / COUNT;
+
     for (uint32_t i = 0, v = 0; i <= COUNT; ++i, v += STEP) {
       float x = FPBits(v).get_val();
       if (FPBits(v).is_nan() || FPBits(v).is_inf())
@@ -178,12 +181,17 @@ LIST_EXPF_TESTS(Default, LIBC_NAMESPACE::expf,
 LIST_EXPF_TESTS(DoubleEval, LIBC_NAMESPACE::math::double_eval::expf,
                 /*ulp_tolerance=*/TOLERANCE + 0.5, /*all_rounding=*/true,
                 /*check_exception_and_errno=*/true, /*check_errno=*/true)
+#ifdef LIBC_TARGET_CPU_HAS_FMA_DOUBLE
+LIST_EXPF_TESTS(DoubleEvalCrRn, LIBC_NAMESPACE::math::double_eval_cr_rn::expf,
+                /*ulp_tolerance=*/0.5, /*all_rounding=*/false,
+                /*check_exception_and_errno=*/false, /*check_errno=*/false)
+#endif // LIBC_TARGET_CPU_HAS_FMA_DOUBLE
 LIST_EXPF_TESTS(FloatEval, LIBC_NAMESPACE::math::float_eval::expf,
                 /*ulp_tolerance=*/1.5, /*all_rounding=*/false,
                 /*check_exception_and_errno=*/true, /*check_errno=*/true)
 #ifdef LIBC_TARGET_CPU_HAS_FMA_FLOAT
 LIST_EXPF_TESTS(FloatEvalCrRn, LIBC_NAMESPACE::math::float_eval_cr_rn::expf,
-                /*ulp_tolerance=*/TOLERANCE + 0.5, /*all_rounding=*/false,
+                /*ulp_tolerance=*/0.5, /*all_rounding=*/false,
                 /*check_exception_and_errno=*/false, /*check_errno=*/false)
 #endif // LIBC_TARGET_CPU_HAS_FMA_FLOAT
 LIST_EXPF_TESTS(IntegerEval, LIBC_NAMESPACE::math::integer_eval::expf,

@@ -1,0 +1,65 @@
+// Generate the degree-5 polynomial for expf_exploratory_float_estrin.h
+// with N = 32.
+// Run with: sollya libc/utils/mathtools/expf_gpu/estrin/N_32.sollya
+
+prec = 256!;
+
+n = 32;
+f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
+
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
+
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 7131 * bound_ulp; bound + 4310 * bound_ulp];
+
+// Keep the quadratic coefficient fixed at 1/2 and round the remaining
+// Taylor coefficients to binary32.
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+c5 = round(1/120, SG, RN);
+
+c3_ulp = ulp32(c3);
+c4_ulp = ulp32(c4);
+c5_ulp = ulp32(c5);
+
+// Apply the ULP offsets selected using compensated Estrin evaluation and
+// fused table reconstruction near binary32 rounding midpoints.
+c3 = c3 - c3_ulp;
+c4 = c4 - 10 * c4_ulp;
+c5 = c5 + 127842 * c5_ulp;
+
+// Combine the two adjacent pairs in a single Estrin step.
+q0 = 1/2 + x * c3;
+q1 = c4 + x * c5;
+q = q0 + x^2 * q1;
+pff = 1 + x + x^2 * q;
+
+// Vary the high word of Q in binary32 ULPs while screening inputs near
+// rounding boundaries. The residual uses the original 1/2, so this bias
+// affects intermediate rounding and cancels in the real polynomial.
+quadratic_bias = 653 * ulp32(1/2);
+
+display = hexadecimal!;
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("C3 =", c3);
+print("C4 =", c4);
+print("C5 =", c5);
+print("Polynomial =", pff);
+
+display = decimal!;
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
+quit;

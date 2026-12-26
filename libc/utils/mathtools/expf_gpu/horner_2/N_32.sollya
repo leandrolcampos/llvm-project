@@ -1,0 +1,57 @@
+// Generate the degree-5 polynomial for expf_exploratory_float_horner_2.h
+// with N = 32.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_32.sollya
+
+prec = 256!;
+
+n = 32;
+f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
+
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
+
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 7131 * bound_ulp; bound + 4310 * bound_ulp];
+
+// Round the Taylor coefficients to binary32.
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+c5 = round(1/120, SG, RN);
+
+// Keep c3 fixed. The fitted low word has a different exponent from the
+// Taylor residual, so specify it directly. Express the other corrections
+// in ULPs of the rounded Taylor coefficients.
+c3_lo = -0x1.42bc5cp-30;
+c4 = c4 + 74 * ulp32(c4);
+c5 = c5 - 33704 * ulp32(c5);
+
+// Split Q into even and odd powers of x and evaluate each branch in y.
+y = x^2;
+even = 1/2 + y * c4;
+odd = c3 + c3_lo + y * c5;
+q = even + x * odd;
+pff = 1 + x + x^2 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C5 =", c5);
+print("Polynomial =", pff);
+
+display = decimal!;
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
+quit;

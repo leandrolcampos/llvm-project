@@ -1,0 +1,41 @@
+// Generate the degree-3 polynomial for expf_exploratory_double_estrin.h
+// with N = 1024.
+// Run with: sollya libc/utils/mathtools/expf_gpu/double_estrin/N_1024.sollya
+
+// Keep the working precision used to select the binary64 coefficients.
+prec = 165!;
+
+n = 1024;
+f = exp(x);
+
+// Enlarge log(2) / (2 * n) to cover the FP64 range reduction error.
+h = 347 / (1000 * n);
+domain = [-h; h];
+
+// Fit (exp(x) - 1) / x in absolute error, keeping P(0) = 1.
+p = fpminimax(expm1(x)/x, 2, [|D...|], domain, absolute, floating);
+
+c1 = coeff(p, 0);
+c2 = coeff(p, 1);
+c3 = coeff(p, 2);
+
+// Reconstruct the real polynomial using the Estrin grouping.
+q0 = 1 + x * c1;
+q1 = c2 + x * c3;
+p64 = q0 + x^2 * q1;
+
+display = hexadecimal!;
+print("C1 =", c1);
+print("C2 =", c2);
+print("C3 =", c3);
+print("Polynomial =", canonical(p64));
+
+display = decimal!;
+
+// Bound the error of the real polynomial before FP64 evaluation.
+print("Absolute error (certified enclosure) =",
+      supnorm(p64, f, domain, absolute, 0x1p-20));
+print("Relative error (certified enclosure) =",
+      supnorm(p64, f, domain, relative, 0x1p-20));
+
+quit;

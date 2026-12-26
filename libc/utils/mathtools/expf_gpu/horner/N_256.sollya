@@ -1,0 +1,66 @@
+// Generate the degree-4 polynomial for expf_exploratory_float_horner.h
+// with N = 256.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner/N_256.sollya
+
+prec = 256!;
+
+n = 256;
+f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
+
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
+
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 57102 * bound_ulp; bound + 35019 * bound_ulp];
+
+// Start from the nearest binary32 Taylor coefficients.
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+
+// Refine the fit by perturbing c3 and c4 in ULPs and the quadratic bias
+// in multiples of 2^-24. Use the following maximum absolute changes per
+// trial, from coarse to fine, rounding each updated parameter to binary32.
+//   c3: 512, 64, 4 ULPs
+//   c4: 131072, 4096, 128 ULPs
+//   quadratic_bias: 16384, 512, 16 ULPs of 1/2
+//   c1_lo: 2^-37, 2^-39, 2^-42
+//   c2_lo: 2^-27, 2^-30, 2^-34
+//
+// Test inputs near binary32 rounding midpoints. Compare the result after
+// table reconstruction and round-to-odd correction with a correctly
+// rounded reference. The values below reproduce the selected fit.
+c3 = c3 - 143 * ulp32(c3);
+c4 = c4 + 96933 * ulp32(c4);
+c1_lo = 0x1.efea38p-40;
+c2_lo = 0x1.fa552ap-35;
+quadratic_bias = -13159 * ulp32(1/2);
+
+// The residual uses x + x^2/2, so the high-word bias cancels in P.
+// Evaluate Q by Horner's rule in x. Keep the linear correction separate.
+q = c2_lo + x * (c3 + x * c4);
+pff = 1 + x + x^2/2 + x * c1_lo + x^2 * q;
+
+display = hexadecimal!;
+print("C1_LO =", c1_lo);
+print("C2_LO =", c2_lo);
+print("C3 =", c3);
+print("C4 =", c4);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("Polynomial =", pff);
+
+display = decimal!;
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
+quit;

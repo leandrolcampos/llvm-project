@@ -1,0 +1,84 @@
+// Generate the degree-8 polynomial for expf_exploratory_float_horner_2.h
+// with N = 2.
+// Run with: sollya libc/utils/mathtools/expf_gpu/horner_2/N_2.sollya
+
+prec = 256!;
+
+n = 2;
+f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
+
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
+
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 411 * bound_ulp; bound + 247 * bound_ulp];
+
+c3 = round(1/6, SG, RN);
+c4 = round(1/24, SG, RN);
+c5 = round(1/120, SG, RN);
+c6 = round(1/720, SG, RN);
+c7 = round(1/5040, SG, RN);
+c8 = round(1/40320, SG, RN);
+
+c3_lo = round(1/6 - c3, SG, RN);
+c4_lo = round(1/24 - c4, SG, RN);
+
+// Start from the rounded Taylor coefficients and the residuals of c3 and c4.
+// Vary their binary32 words in ULP steps and test the compensated evaluation
+// near rounding boundaries. The offsets below reproduce the selected words.
+c3_lo = c3_lo + 21014 * ulp32(c3_lo);
+c4_lo = c4_lo - 644133 * ulp32(c4_lo);
+c5 = c5 - 3 * ulp32(c5);
+c6 = c6 + 57 * ulp32(c6);
+c7 = c7 + 10259 * ulp32(c7);
+c8 = c8 - 78516 * ulp32(c8);
+
+// With the coefficients fixed, vary the high word in both directions and
+// recover the residual with the original c3. This shift changes intermediate
+// rounding and cancels in the real polynomial.
+cubic_bias = -417 * ulp32(c3);
+
+// Sweep the high word of c4 in one-ULP steps starting at -32768 ULPs.
+// For each shift, round the adjusted low word to binary32. This can change
+// the sum c4 + c4_lo, so use both updated words in the error bound below.
+// The first split to pass all 161055 hard inputs used a shift of +5638 ULPs.
+c4_shift = 5638 * ulp32(c4);
+c4 = c4 + c4_shift;
+c4_lo = round(c4_lo - c4_shift, SG, RN);
+
+// Express the even and odd parts of Q in Horner form in y. The binary32
+// evaluation distributes their contributions between the two words of Q.
+y = x^2;
+even = c3 + c3_lo + y * (c5 + y * c7);
+odd = c4 + c4_lo + y * (c6 + y * c8);
+q = even + x * odd;
+pff = 1 + x + x^2/2 + x^3 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C4_LO =", c4_lo);
+print("C5 =", c5);
+print("C6 =", c6);
+print("C7 =", c7);
+print("C8 =", c8);
+print("CUBIC_BIAS =", cubic_bias);
+print("Polynomial =", pff);
+
+display = decimal!;
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
+quit;

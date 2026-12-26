@@ -1,0 +1,83 @@
+// Generate the degree-6 polynomial for expf_exploratory_float_estrin.h
+// with N = 8.
+// Run with: sollya libc/utils/mathtools/expf_gpu/estrin/N_8.sollya
+prec = 256!;
+
+// Screen nearby coefficients on inputs close to binary32 rounding
+// boundaries. Require both the adjusted low word and the exact sum of
+// the two low terms to give the correctly rounded result after scaling.
+n = 8;
+f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
+
+// Fit the cubic coefficient with extra precision and split it into two
+// binary32 words. Keep the first three Taylor coefficients fixed.
+fixed_part = 1 + x + x^2/2;
+p = fpminimax(f, [|3, 4, 5, 6|], [|48, 24, 24, 24|],
+              domain, relative, floating, fixed_part);
+
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
+
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 1743 * bound_ulp; bound + 1055 * bound_ulp];
+
+// Split c3 downward by 4 ULPs and recompute c3_lo relative to the shifted c3.
+c3_base = round(coeff(p, 3), SG, RN);
+c3 = c3_base - 4 * ulp32(c3_base);
+c3_lo = round(coeff(p, 3) - c3, SG, RN);
+c4 = coeff(p, 4);
+c5 = coeff(p, 5);
+c6 = coeff(p, 6);
+
+// Vary c3_lo and c6 in ULPs of their initial values. Test each pair with
+// the compensated Estrin evaluation on inputs near rounding midpoints.
+c3_lo = c3_lo + 1178 * ulp32(c3_lo);
+c6 = c6 - 12800 * ulp32(c6);
+
+// Search integer ULP offsets to the quadratic and cubic coefficients in
+// q.hi. Recover the residual with 1/2 and c3, then add x * c3_lo and
+// x^2 * T. Check the reconstructed expf against correctly rounded values
+// near midpoints and verify the selected offsets on all binary32 inputs.
+quadratic_bias = 832 * ulp32(1/2);
+cubic_bias = 2048 * ulp32(c3);
+c2_biased = round(1/2 + quadratic_bias, SG, RN);
+c3_biased = round(c3 + cubic_bias, SG, RN);
+
+// Combine the second pair with the unpaired c6 before forming Q.
+q0 = 1/2 + x * (c3 + c3_lo);
+q1 = c4 + x * c5;
+t = q1 + x^2 * c6;
+q = q0 + x^2 * t;
+pff = 1 + x + x^2 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C3_LO =", c3_lo);
+print("C4 =", c4);
+print("C5 =", c5);
+print("C6 =", c6);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("CUBIC_BIAS =", cubic_bias);
+
+// Check the rounded coefficients used in q.hi.
+print("C2_BIASED =", c2_biased);
+print("C3_BIASED =", c3_biased);
+
+print("Polynomial =", pff);
+
+display = decimal!;
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
+quit;

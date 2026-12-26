@@ -1,0 +1,63 @@
+// Generate the degree-4 polynomial for expf_exploratory_float_estrin.h
+// with N = 128.
+// Run with: sollya libc/utils/mathtools/expf_gpu/estrin/N_128.sollya
+
+prec = 256!;
+
+n = 128;
+f = exp(x);
+h = log(2) / (2 * n);
+domain = [-h; h];
+
+// Fit on the central 7/8 of the nominal domain.
+fit_interval = (7/8) * domain;
+
+// All arguments to ulp32 are normal, nonzero binary32 values.
+ulp32 = proc(a) {
+  return 2^(floor(log2(abs(a))) - 23);
+};
+
+// Run the expf range reduction for binary32 inputs in the open interval
+// (-0x1.9fe36ap+6, 0x1.62e43p+6), using fused multiply-add and rounding
+// to nearest, ties to even. Count the steps from the rounded nominal
+// endpoints to the extrema of r.hi.
+bound = round(sup(domain), SG, RN);
+bound_ulp = ulp32(bound);
+eval_interval = [-bound - 28580 * bound_ulp; bound + 17538 * bound_ulp];
+
+// Keep the first three Taylor coefficients fixed.
+fixed_part = 1 + x + x^2/2;
+p = fpminimax(f, [|3, 4|], [|SG, SG|], fit_interval,
+              relative, fixed_part);
+
+c3 = round(coeff(p, 3), SG, RN);
+c4 = round(coeff(p, 4), SG, RN);
+
+// The quadratic bias controls rounding in the fused table product. To refine
+// the initial bias, vary the high-word quadratic coefficient in binary32 ULPs.
+// Evaluate the compensated reconstruction for inputs where exp(x) is near a
+// binary32 midpoint and compare the final rounding with a high-precision
+// reference. The selected coefficient is four ULPs below the starting value.
+initial_bias = -2^(-9);
+c2_ulp = ulp32(1/2 + initial_bias);
+quadratic_bias = initial_bias - 4 * c2_ulp;
+
+// The first Estrin pair reduces to x * c3. The C++ code rounds it first.
+q0 = x * c3;
+q1 = c4;
+q = q0 + x^2 * q1;
+pff = fixed_part + x^2 * q;
+
+display = hexadecimal!;
+print("C3 =", c3);
+print("C4 =", c4);
+print("QUADRATIC_BIAS =", quadratic_bias);
+print("Polynomial =", pff);
+
+display = decimal!;
+
+// Bound the relative error of the real polynomial before FP32 evaluation.
+print("Relative error (certified enclosure) =",
+      supnorm(pff, f, eval_interval, relative, 0x1p-20));
+
+quit;
